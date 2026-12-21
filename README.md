@@ -17,11 +17,12 @@ One song sits in the middle. Swipe it:
 | Right | For when | For when I'm… |
 | Left | Not now | Not when I'm… |
 
-- As you swipe, a small cloud of words opens ahead of your finger. Let go on a word to say why, or anywhere else to answer without one.
+- As you swipe, your recent words open out near the edge of the screen. Let go on a word to say why, or before reaching them to answer without one.
+- Left and right leave a clear lane at finger height: swipe straight across for no word, or curve up or down onto one.
 - "+ new" opens a box to type your own word, in any language. The words you used last are offered first.
 - Every answer moves to the next song. Undo brings the last one back.
 - On a computer, the arrow keys answer too.
-- It comes with 30 made-up songs. Nothing connects to a music service yet.
+- It comes with 30 made-up songs with generated covers. Nothing connects to a music service yet.
 
 Tags are stored on the device and never sent anywhere.
 

@@ -1,19 +1,31 @@
 export const colors = {
-  ink: '#1D1B2E',
-  soft: '#5F5C73',
+  ink: '#15131F',
+  soft: '#5C5870',
   paper: '#FFFFFF',
-  line: 'rgba(29, 27, 46, 0.14)',
+  line: 'rgba(21, 19, 31, 0.12)',
   problem: '#A3262B',
 };
 
-/** Each song gets one palette, picked from its id, which colors its cover and the whole screen. */
+export const fonts = {
+  regular: 'BricolageGrotesque_400Regular',
+  medium: 'BricolageGrotesque_500Medium',
+  bold: 'BricolageGrotesque_700Bold',
+  heavy: 'BricolageGrotesque_800ExtraBold',
+};
+
+/**
+ * Each song gets one palette, picked from its id. `top` and `bottom` paint the screen,
+ * `a`, `b` and `glow` paint the cover, `motif` draws on it, `accent` is for text and controls.
+ */
 export const palettes = [
-  { wash: '#ECE8FB', base: '#6A55D9', shape: '#FFB84D', accent: '#2B1F73' },
-  { wash: '#FDE7DF', base: '#E4572E', shape: '#2D3A8C', accent: '#7C2410' },
-  { wash: '#DDF3EC', base: '#12806A', shape: '#F7D154', accent: '#0A4B3E' },
-  { wash: '#FBE4EE', base: '#C93A77', shape: '#8FD3F0', accent: '#741B42' },
-  { wash: '#E1EEFB', base: '#2468B2', shape: '#FF8A5C', accent: '#123E70' },
-  { wash: '#FAF0CF', base: '#D79A12', shape: '#5B2A86', accent: '#634404' },
+  { top: '#F1ECFF', bottom: '#D9CEFF', a: '#5B3FD6', b: '#C04FD8', glow: '#FFB65C', motif: '#FFF3D6', accent: '#2A1A80' },
+  { top: '#FFF0E8', bottom: '#FFD2C0', a: '#F0532E', b: '#FF9A3D', glow: '#FFE27A', motif: '#2B2F8F', accent: '#80260F' },
+  { top: '#E6FBF3', bottom: '#BDEEDC', a: '#0C7A68', b: '#2BB592', glow: '#F7E36A', motif: '#08362E', accent: '#07473C' },
+  { top: '#FFEAF2', bottom: '#FFC7DD', a: '#D22F72', b: '#FF7FA8', glow: '#9BE3FF', motif: '#FFF0F6', accent: '#7A1640' },
+  { top: '#E8F1FF', bottom: '#C6DCFF', a: '#1E5BC6', b: '#3FA3F0', glow: '#FF8A5C', motif: '#0B2350', accent: '#123E80' },
+  { top: '#FFF7DC', bottom: '#FFE69A', a: '#E09A0C', b: '#F2C230', glow: '#FF6F59', motif: '#4A2470', accent: '#5E3F00' },
+  { top: '#EFF3EA', bottom: '#D2E0C4', a: '#35552B', b: '#7FA05B', glow: '#F3D3A0', motif: '#F7F1E0', accent: '#24401C' },
+  { top: '#F2EDF7', bottom: '#DCCFEA', a: '#1F1B3A', b: '#55407E', glow: '#FF5D8F', motif: '#F2D9FF', accent: '#2C2150' },
 ];
 
 export type Palette = (typeof palettes)[number];
@@ -25,3 +37,12 @@ export function hash(text: string): number {
 }
 
 export const paletteFor = (songId: string): Palette => palettes[hash(songId) % palettes.length];
+
+/** A repeatable random sequence from a seed, so a cover draws the same every time. */
+export function seeded(seed: number): () => number {
+  let state = seed || 1;
+  return () => {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+}

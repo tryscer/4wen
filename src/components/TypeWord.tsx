@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import Animated, { SlideInDown } from 'react-native-reanimated';
 
 import { checkWord, MAX_WORD_LENGTH, VERDICTS } from '@/lib/tagging';
-import { colors, type Palette } from '@/lib/theme';
+import { colors, fonts, type Palette } from '@/lib/theme';
 import type { Verdict } from '@/lib/types';
 
 type Props = {
@@ -27,7 +28,7 @@ export function TypeWord({ title, verdict, palette, bottomInset, onWord, onClose
   };
 
   return (
-    <View style={[styles.panel, { paddingBottom: bottomInset + 16 }]}>
+    <Animated.View entering={SlideInDown.springify().damping(18)} style={[styles.panel, { paddingBottom: bottomInset + 16 }]}>
       <Text style={styles.song} numberOfLines={1}>{title}</Text>
       <Text style={styles.question} accessibilityRole="header">{question}</Text>
       <View style={styles.row}>
@@ -57,19 +58,19 @@ export function TypeWord({ title, verdict, palette, bottomInset, onWord, onClose
       <Pressable accessibilityRole="button" onPress={onClose} hitSlop={8} style={styles.skip}>
         <Text style={styles.skipText}>Skip</Text>
       </Pressable>
-    </View>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  panel: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: colors.paper, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingTop: 20, paddingHorizontal: 16 },
-  song: { textAlign: 'center', fontSize: 13, color: colors.soft, marginBottom: 2 },
-  question: { textAlign: 'center', fontSize: 20, fontWeight: '700', color: colors.ink, marginBottom: 14 },
+  panel: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: colors.paper, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingTop: 22, paddingHorizontal: 16, shadowColor: '#1B1035', shadowOpacity: 0.2, shadowRadius: 24, shadowOffset: { width: 0, height: -6 }, elevation: 16 },
+  song: { textAlign: 'center', fontFamily: fonts.medium, fontSize: 13, color: colors.soft, marginBottom: 2 },
+  question: { textAlign: 'center', fontFamily: fonts.heavy, fontSize: 22, color: colors.ink, marginBottom: 14 },
   row: { flexDirection: 'row', gap: 8 },
-  input: { flex: 1, minHeight: 52, borderRadius: 16, borderWidth: 1, borderColor: colors.line, textAlign: 'center', fontSize: 17, color: colors.ink },
+  input: { flex: 1, minHeight: 52, borderRadius: 16, borderWidth: 1, borderColor: colors.line, textAlign: 'center', fontFamily: fonts.medium, fontSize: 18, color: colors.ink },
   save: { minHeight: 52, borderRadius: 16, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center' },
-  saveText: { color: colors.paper, fontSize: 16, fontWeight: '700' },
-  problem: { textAlign: 'center', color: colors.problem, fontSize: 14, marginTop: 6 },
+  saveText: { color: colors.paper, fontFamily: fonts.bold, fontSize: 16 },
+  problem: { textAlign: 'center', fontFamily: fonts.medium, color: colors.problem, fontSize: 14, marginTop: 6 },
   skip: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 24, marginTop: 4 },
-  skipText: { fontSize: 15, color: colors.soft },
+  skipText: { fontFamily: fonts.medium, fontSize: 15, color: colors.soft },
 });
