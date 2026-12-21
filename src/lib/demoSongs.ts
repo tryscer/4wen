@@ -1,6 +1,6 @@
 import type { Song } from './types';
 
-/** Made-up songs for the web demo. */
+/** The built-in deck: made-up songs, so the app works with nothing connected. */
 export const demoSongs: Song[] = [
   { id: 'demo-1', title: 'Paper Harbor', artist: 'The Low Lamps' },
   { id: 'demo-2', title: 'Kitchen Riot', artist: 'Dottie Vane' },
@@ -8,6 +8,28 @@ export const demoSongs: Song[] = [
   { id: 'demo-4', title: 'גשם על הפח', artist: 'להקת המרפסת' },
   { id: 'demo-5', title: 'Second Best Umbrella', artist: 'Ines Quill' },
   { id: 'demo-6', title: 'Left at the Lighthouse', artist: 'Night Ferry Choir' },
+  { id: 'demo-7', title: 'Neon Laundromat', artist: 'Cass Arbor' },
+  { id: 'demo-8', title: 'Borrowed Sweater', artist: 'The Quiet Hours' },
+  { id: 'demo-9', title: 'Highway Peaches', artist: 'Ruby Dunmore' },
+  { id: 'demo-10', title: 'קפה בתחנה', artist: 'נועה ברזל' },
+  { id: 'demo-11', title: 'Static on Channel 9', artist: 'Volt Parade' },
+  { id: 'demo-12', title: 'Glass Canoe', artist: 'Ottilie Fern' },
+  { id: 'demo-13', title: 'Sunday Arithmetic', artist: 'Benny Lowell' },
+  { id: 'demo-14', title: 'Copper Moon Motel', artist: 'The Drifting Keys' },
+  { id: 'demo-15', title: 'Run, Little Comet', artist: 'Pia Starling' },
+  { id: 'demo-16', title: 'Basement Disco', artist: 'Jojo Kettle' },
+  { id: 'demo-17', title: 'Postcard from Nowhere', artist: 'Ada Wren' },
+  { id: 'demo-18', title: 'שקיעה בבת ים', artist: 'הלילות הארוכים' },
+  { id: 'demo-19', title: 'Brass Hearts', artist: 'Marching Lanterns' },
+  { id: 'demo-20', title: 'Velvet Traffic', artist: 'Leo Marchetti' },
+  { id: 'demo-21', title: 'Lemon Tree Static', artist: 'Holly Sparks' },
+  { id: 'demo-22', title: 'Midnight Bakery', artist: 'The Flour Sisters' },
+  { id: 'demo-23', title: 'Rollerblade Summer', artist: 'Tiny Atlas' },
+  { id: 'demo-24', title: 'Cathedral of Cardboard', artist: 'Esme Rook' },
+  { id: 'demo-25', title: 'Too Many Doorbells', artist: 'Frank Pilot' },
+  { id: 'demo-26', title: 'Blue Hour Bus', artist: 'Nadia Coastline' },
+  { id: 'demo-27', title: 'Thunder in a Teacup', artist: 'The Small Storms' },
+  { id: 'demo-28', title: 'רחוב בלי שם', artist: 'עומר גלבוע' },
+  { id: 'demo-29', title: 'Satellite Lullaby', artist: 'Juno Halley' },
+  { id: 'demo-30', title: 'Last Train Karaoke', artist: 'Benji and the Platforms' },
 ];
-
-export const isDemoSong = (song: Song) => demoSongs.some((demo) => demo.id === song.id);

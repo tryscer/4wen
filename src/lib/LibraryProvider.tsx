@@ -1,16 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Platform } from 'react-native';
 
-import { demoSongs } from './demoSongs';
-import { emptyLibrary, parseLibrary } from './tagging';
+import { firstLibrary, parseLibrary, withDeck } from './tagging';
 import type { LibraryState } from './types';
 
 const KEY = '4wen:library:v1';
 const UNREADABLE_KEY = '4wen:library:unreadable';
-
-const firstLibrary: LibraryState =
-  Platform.OS === 'web' ? { ...emptyLibrary, songs: demoSongs } : emptyLibrary;
 
 type Library = {
   state: LibraryState;
@@ -32,7 +27,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
         const raw = await AsyncStorage.getItem(KEY);
         if (raw === null) return;
         const saved = parseLibrary(raw);
-        if (saved) setState(saved);
+        if (saved) setState(withDeck(saved));
         else await AsyncStorage.setItem(UNREADABLE_KEY, raw);
       } catch {
         setSaveFailed(true);

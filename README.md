@@ -2,27 +2,28 @@
 
 Tag songs in your own words: what you like, what you don't, and when a song fits.
 
-Music apps learn from likes and skips, which don't say why. 4wen asks one short question after each tap and saves your answer as a single word. The long-term goal is a better recommendation engine built on those words. Version 1 only collects them.
+Music apps learn from likes and skips, which don't say why. 4wen lets you say why in a single word, as part of the same swipe. The long-term goal is a better recommendation engine built on those words. Version 1 only collects them.
 
 **Try it:** https://tryscer.github.io/4wen/ (made-up songs; what you tag stays in your browser)
 
 ## How it works
 
-One song sits in the middle with four buttons around it.
+One song sits in the middle. Swipe it:
 
-| Button | Question it asks | Then |
+| Swipe | Answer | Words offered |
 | --- | --- | --- |
-| Like | What gets me is the… | stays on the song |
-| Dislike | What ruins it is the… | moves to the next song |
-| For when | For when I'm… | stays on the song |
-| Not now | Not when I'm… | moves to the next song |
+| Up | Like | What gets me is the… |
+| Down | Dislike | What ruins it is the… |
+| Right | For when | For when I'm… |
+| Left | Not now | Not when I'm… |
 
-- The tap is saved right away. Answering the question is optional, and it leaves after 7 seconds.
-- Answers are one word, in any language. The words you used last are offered first.
-- Tapping a button that is already on turns it off. "Not now" is the exception: it counts each time.
-- Tapping the cover opens the song in Apple Music, so you can press play there and come back to tag. The demo's made-up songs have nothing to open.
+- As you swipe, a small cloud of words opens ahead of your finger. Let go on a word to say why, or anywhere else to answer without one.
+- "+ new" opens a box to type your own word, in any language. The words you used last are offered first.
+- Every answer moves to the next song. Undo brings the last one back.
+- On a computer, the arrow keys answer too.
+- It comes with 30 made-up songs. Nothing connects to a music service yet.
 
-Tags are stored on the device and never sent anywhere. Song searches go to [MusicBrainz](https://musicbrainz.org), and opening a song sends its title and artist to Apple.
+Tags are stored on the device and never sent anywhere.
 
 ## Run it
 
@@ -44,6 +45,6 @@ npm run lint
 npm run deploy   # builds the web demo and pushes it to the gh-pages branch
 ```
 
-## Not in version 1
+## Not yet
 
-Playing music inside the app, real cover art, reading your Apple Music history, and recommendations.
+Real songs, playing music, and recommendations.

@@ -1,71 +1,61 @@
-import { addSong, checkWord, currentSong, describe as phrase, emptyLibrary, parseLibrary, removeSong, setReason, tapVerdict } from '../tagging';
+import { withDeck, answer, checkWord, cloudWords, currentSong, describe as phrase, firstLibrary, parseLibrary, setReason, upcomingSong } from '../tagging';
 import type { LibraryState } from '../types';
 
-const AT = '2026-12-21T10:00:00.000Z';
+const AT = '2026-12-22T10:00:00.000Z';
 const songs = ['a', 'b', 'c'].map((id) => ({ id, title: `Song ${id}`, artist: 'Someone' }));
-const library: LibraryState = { ...emptyLibrary, songs };
+const library: LibraryState = { ...firstLibrary, songs };
 
-describe('tapping a button', () => {
-  it('keeps the song on like and for when, and skips on dislike and not now', () => {
-    expect(currentSong(tapVerdict(library, 'like', AT).state)?.id).toBe('a');
-    expect(currentSong(tapVerdict(library, 'forWhen', AT).state)?.id).toBe('a');
-    expect(currentSong(tapVerdict(library, 'dislike', AT).state)?.id).toBe('b');
-    expect(currentSong(tapVerdict(library, 'notNow', AT).state)?.id).toBe('b');
+describe('answering', () => {
+  it('moves on after every answer', () => {
+    for (const verdict of ['like', 'dislike', 'forWhen', 'notNow'] as const) {
+      expect(currentSong(answer(library, verdict, AT))?.id).toBe('b');
+    }
   });
 
-  it('lets one song have both a like and a moment', () => {
-    const state = tapVerdict(tapVerdict(library, 'like', AT).state, 'forWhen', AT).state;
+  it('wraps to the first song after the last', () => {
+    expect(currentSong(answer({ ...library, current: 2 }, 'like', AT))?.id).toBe('a');
+    expect(upcomingSong({ ...library, current: 2 })?.id).toBe('a');
+  });
+
+  it('saves the word with the answer and offers it first next time', () => {
+    const state = answer(library, 'like', AT, 'guitar');
+    expect(state.answers.a.like).toMatchObject({ word: 'guitar', count: 1 });
+    expect(cloudWords(state, 'dislike')[0]).toBe('guitar');
+    expect(cloudWords(state, 'forWhen')).toEqual(firstLibrary.words.moment);
+  });
+
+  it('offers four words at most', () => {
+    expect(cloudWords({ ...library, words: { ...library.words, part: ['a', 'b', 'c', 'd', 'e'] } }, 'like')).toHaveLength(4);
+  });
+
+  it('lets one song have a like and a moment, but not a like and a dislike', () => {
+    let state = answer(library, 'like', AT);
+    state = answer({ ...state, current: 0 }, 'forWhen', AT);
     expect(Object.keys(state.answers.a)).toEqual(['like', 'forWhen']);
+    state = answer({ ...state, current: 0 }, 'dislike', AT);
+    expect(Object.keys(state.answers.a)).toEqual(['forWhen', 'dislike']);
   });
 
-  it('undoes an answer when tapped again', () => {
-    const second = tapVerdict(tapVerdict(library, 'like', AT).state, 'like', AT);
-    expect(second.removed).toBe(true);
-    expect(second.state.answers.a).toEqual({});
+  it('counts a repeat and keeps the old word when no new one is given', () => {
+    let state = answer(library, 'notNow', AT, 'working');
+    state = answer({ ...state, current: 0 }, 'notNow', AT);
+    expect(state.answers.a.notNow).toMatchObject({ count: 2, word: 'working' });
   });
 
-  it('undoes a dislike without skipping', () => {
-    const disliked = { ...tapVerdict(library, 'dislike', AT).state, current: 0 };
-    const second = tapVerdict(disliked, 'dislike', AT);
-    expect(second.removed).toBe(true);
-    expect(second.state.current).toBe(0);
-  });
-
-  it('replaces a like with a dislike', () => {
-    const state = tapVerdict(tapVerdict(library, 'like', AT).state, 'dislike', AT).state;
-    expect(Object.keys(state.answers.a)).toEqual(['dislike']);
-  });
-
-  it('counts repeated not nows instead of undoing them, and keeps the reason', () => {
-    let state = tapVerdict(library, 'notNow', AT).state;
-    state = setReason(state, 'a', 'notNow', 'working');
-    const again = tapVerdict({ ...state, current: 0 }, 'notNow', AT);
-    expect(again.removed).toBe(false);
-    expect(again.state.answers.a.notNow).toMatchObject({ count: 2, word: 'working' });
-  });
-
-  it('wraps to the first song and does nothing with no songs', () => {
-    expect(tapVerdict({ ...library, current: 2 }, 'notNow', AT).state.current).toBe(0);
-    expect(tapVerdict(emptyLibrary, 'like', AT).state).toBe(emptyLibrary);
+  it('does nothing with no songs', () => {
+    const empty = { ...library, songs: [] };
+    expect(answer(empty, 'like', AT)).toBe(empty);
   });
 });
 
-describe('reasons', () => {
-  it('saves the word for a song that was already skipped', () => {
-    const state = setReason(tapVerdict(library, 'dislike', AT).state, 'a', 'dislike', 'chorus');
+describe('typed words', () => {
+  it('adds a word to a song that was already answered', () => {
+    const state = setReason(answer(library, 'dislike', AT), 'a', 'dislike', 'chorus');
     expect(state.answers.a.dislike?.word).toBe('chorus');
-    expect(state.answers.b).toBeUndefined();
+    expect(state.words.part[0]).toBe('chorus');
   });
 
-  it('offers the latest word first, once, only in its own set', () => {
-    let state = tapVerdict(library, 'like', AT).state;
-    state = setReason(state, 'a', 'like', 'guitar');
-    state = setReason(state, 'a', 'like', 'beat');
-    expect(state.words.part).toEqual(['beat', 'guitar', 'voice', 'lyrics']);
-    expect(state.words.moment).toEqual(emptyLibrary.words.moment);
-  });
-
-  it('ignores a reason for an answer that was undone', () => {
+  it('ignores a word for an answer that was undone', () => {
     expect(setReason(library, 'a', 'like', 'voice')).toBe(library);
   });
 
@@ -83,26 +73,26 @@ describe('reasons', () => {
   });
 });
 
-describe('the song list', () => {
-  it('does not add the same song twice', () => {
-    expect(addSong(library, { id: 'z', title: ' song A', artist: 'someone' })).toBe(library);
-    expect(addSong(library, { id: 'z', title: 'New', artist: 'Someone' }).songs).toHaveLength(4);
-  });
-
-  it('stays on the same song when an earlier one is removed', () => {
-    const state = removeSong({ ...library, current: 2 }, 'a');
-    expect(currentSong(state)?.id).toBe('c');
-  });
-
-  it('copes with removing the last and only songs', () => {
-    expect(removeSong({ ...library, current: 2 }, 'c').current).toBe(0);
-    expect(currentSong(removeSong({ ...library, songs: [songs[0]] }, 'a'))).toBeUndefined();
+describe('the deck', () => {
+  it('starts with 30 songs and no answers', () => {
+    expect(firstLibrary.songs).toHaveLength(30);
+    expect(new Set(firstLibrary.songs.map((s) => s.id)).size).toBe(30);
+    expect(firstLibrary.answers).toEqual({});
   });
 });
 
 describe('saved data', () => {
+  it('keeps an older library and adds the built-in songs after it', () => {
+    const old = answer(library, 'like', AT, 'voice');
+    const state = withDeck(old);
+    expect(state.songs.slice(0, 3)).toEqual(songs);
+    expect(state.songs).toHaveLength(33);
+    expect(state.answers).toBe(old.answers);
+    expect(withDeck(state)).toBe(state);
+  });
+
   it('survives a round trip and rejects anything else', () => {
-    const state = tapVerdict(library, 'like', AT).state;
+    const state = answer(library, 'like', AT, 'voice');
     expect(parseLibrary(JSON.stringify(state))).toEqual(state);
     expect(parseLibrary('not json')).toBeUndefined();
     expect(parseLibrary('{"songs":[]}')).toBeUndefined();

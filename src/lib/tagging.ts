@@ -1,26 +1,35 @@
+import { demoSongs } from './demoSongs';
 import type { LibraryState, Song, Verdict, WordSet } from './types';
 
 export const MAX_WORD_LENGTH = 20;
 
-export const VERDICTS: Record<
-  Verdict,
-  { label: string; question: string; wordSet: WordSet; skips: boolean; done: string }
-> = {
-  like: { label: 'Like', question: 'What gets me is the…', wordSet: 'part', skips: false, done: 'Liked' },
-  dislike: { label: 'Dislike', question: 'What ruins it is the…', wordSet: 'part', skips: true, done: 'Disliked' },
-  forWhen: { label: 'For when', question: 'For when I’m…', wordSet: 'moment', skips: false, done: 'Saved for a moment' },
-  notNow: { label: 'Not now', question: 'Not when I’m…', wordSet: 'moment', skips: true, done: 'Not now' },
+/** How many of your recent words the cloud offers, next to "new word". */
+export const CLOUD_WORDS = 4;
+
+export const VERDICTS: Record<Verdict, { label: string; question: string; wordSet: WordSet; done: string }> = {
+  like: { label: 'Like', question: 'What gets me is the…', wordSet: 'part', done: 'Liked' },
+  dislike: { label: 'Dislike', question: 'What ruins it is the…', wordSet: 'part', done: 'Disliked' },
+  forWhen: { label: 'For when', question: 'For when I’m…', wordSet: 'moment', done: 'Saved for a moment' },
+  notNow: { label: 'Not now', question: 'Not when I’m…', wordSet: 'moment', done: 'Not now' },
 };
 
-export const emptyLibrary: LibraryState = {
-  songs: [],
+export const firstLibrary: LibraryState = {
+  songs: demoSongs,
   current: 0,
   answers: {},
-  words: { part: ['voice', 'beat', 'lyrics'], moment: ['driving', 'working', 'cooking'] },
+  words: {
+    part: ['voice', 'beat', 'lyrics', 'melody'],
+    moment: ['driving', 'working', 'cooking', 'running'],
+  },
 };
 
 export function currentSong(state: LibraryState): Song | undefined {
   return state.songs[state.current];
+}
+
+export function upcomingSong(state: LibraryState): Song | undefined {
+  if (state.songs.length < 2) return undefined;
+  return state.songs[(state.current + 1) % state.songs.length];
 }
 
 export function nextSong(state: LibraryState): LibraryState {
@@ -28,32 +37,24 @@ export function nextSong(state: LibraryState): LibraryState {
   return { ...state, current: (state.current + 1) % state.songs.length };
 }
 
-/**
- * Answers for the current song. Tapping an answer that is already set removes it,
- * except "not now", which is a fresh skip every time.
- */
-export function tapVerdict(
-  state: LibraryState,
-  verdict: Verdict,
-  at: string,
-): { state: LibraryState; removed: boolean } {
-  const song = currentSong(state);
-  if (!song) return { state, removed: false };
+export function cloudWords(state: LibraryState, verdict: Verdict): string[] {
+  return state.words[VERDICTS[verdict].wordSet].slice(0, CLOUD_WORDS);
+}
 
+/**
+ * Answers the current song and moves on. Like and dislike replace each other.
+ * Answering the same way again counts it again and keeps the old word unless a new one is given.
+ */
+export function answer(state: LibraryState, verdict: Verdict, at: string, word?: string): LibraryState {
+  const song = currentSong(state);
+  if (!song) return state;
   const answers = { ...state.answers[song.id] };
   const existing = answers[verdict];
-
-  if (existing && verdict !== 'notNow') {
-    delete answers[verdict];
-    return { state: { ...state, answers: { ...state.answers, [song.id]: answers } }, removed: true };
-  }
-
   if (verdict === 'like') delete answers.dislike;
   if (verdict === 'dislike') delete answers.like;
-  answers[verdict] = { ...existing, at, count: (existing?.count ?? 0) + 1 };
-
-  const answered = { ...state, answers: { ...state.answers, [song.id]: answers } };
-  return { state: VERDICTS[verdict].skips ? nextSong(answered) : answered, removed: false };
+  answers[verdict] = { word: existing?.word, at, count: (existing?.count ?? 0) + 1 };
+  const answered = nextSong({ ...state, answers: { ...state.answers, [song.id]: answers } });
+  return word ? setReason(answered, song.id, verdict, word) : answered;
 }
 
 export type WordCheck = { ok: true; word: string } | { ok: false; problem: string };
@@ -68,39 +69,14 @@ export function checkWord(input: string): WordCheck {
 
 /** Records why. The word moves to the front, so it is offered first next time. */
 export function setReason(state: LibraryState, songId: string, verdict: Verdict, word: string): LibraryState {
-  const answer = state.answers[songId]?.[verdict];
-  if (!answer) return state;
+  const existing = state.answers[songId]?.[verdict];
+  if (!existing) return state;
   const set = VERDICTS[verdict].wordSet;
   return {
     ...state,
-    answers: {
-      ...state.answers,
-      [songId]: { ...state.answers[songId], [verdict]: { ...answer, word } },
-    },
+    answers: { ...state.answers, [songId]: { ...state.answers[songId], [verdict]: { ...existing, word } } },
     words: { ...state.words, [set]: [word, ...state.words[set].filter((w) => w !== word)] },
   };
-}
-
-const sameText = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
-
-export function hasSong(state: LibraryState, song: Song): boolean {
-  return state.songs.some(
-    (s) => s.id === song.id || (sameText(s.title, song.title) && sameText(s.artist, song.artist)),
-  );
-}
-
-export function addSong(state: LibraryState, song: Song): LibraryState {
-  return hasSong(state, song) ? state : { ...state, songs: [...state.songs, song] };
-}
-
-export function removeSong(state: LibraryState, songId: string): LibraryState {
-  const index = state.songs.findIndex((s) => s.id === songId);
-  if (index < 0) return state;
-  const songs = state.songs.filter((s) => s.id !== songId);
-  const answers = { ...state.answers };
-  delete answers[songId];
-  const shifted = index < state.current ? state.current - 1 : state.current;
-  return { ...state, songs, answers, current: songs.length ? shifted % songs.length : 0 };
 }
 
 const PHRASES: Record<Verdict, [string, string]> = {
@@ -113,6 +89,13 @@ const PHRASES: Record<Verdict, [string, string]> = {
 export function describe(verdict: Verdict, word?: string): string {
   const [plain, withWord] = PHRASES[verdict];
   return word ? withWord + word : plain;
+}
+
+/** Adds any built-in songs a saved library doesn't have yet, keeping everything in it. */
+export function withDeck(state: LibraryState): LibraryState {
+  const have = new Set(state.songs.map((song) => song.id));
+  const missing = demoSongs.filter((song) => !have.has(song.id));
+  return missing.length ? { ...state, songs: [...state.songs, ...missing] } : state;
 }
 
 /** Reads saved data, returning undefined when it is not a library we understand. */

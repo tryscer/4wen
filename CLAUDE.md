@@ -6,18 +6,20 @@ A one-handed song-tagging app. Read `README.md` for what it does.
 
 ## Where things are
 
-- `src/lib/tagging.ts`: every rule about answers, words and the song list, as pure functions. Change behavior here, with a test.
+- `src/lib/tagging.ts`: every rule about answers and words, as pure functions. Change behavior here, with a test.
+- `src/lib/swipe.ts`: the swipe's geometry: which way it points, when it counts, where the word cloud sits. Pure functions, tested.
+- `src/lib/demoSongs.ts`: the built-in deck of made-up songs.
 - `src/lib/LibraryProvider.tsx`: holds the state and saves it on the device.
-- `src/lib/musicbrainz.ts`: song search.
-- `src/lib/appleMusic.ts`: finds a song's Apple Music link. `openInAppleMusic.ts` opens it.
-- `src/app/`: the screens. `index` tags, `add` finds songs, `tags` reviews and exports.
-- `src/components/`: the cover, the four buttons, and the panel that asks why.
+- `src/app/`: the screens. `index` is the swipe screen, `tags` reviews and exports.
+- `src/components/`: the cover, and the sheet for typing a new word.
 
 ## Product rules
 
-- Tagging must work with one thumb. Keep few elements on the screen, and keep them low.
-- A tap is a complete answer. Never require a reason.
-- Reasons are the user's own words. Never limit them to a fixed list.
+- The goal is a very easy tagging experience. Nothing connects to a music service for now.
+- Tagging must work with one thumb. The song is the only thing in the middle; keep everything else small.
+- A swipe is a complete answer. Never require a reason.
+- Every answer moves to the next song.
+- Reasons are the user's own words. The cloud offers recent ones, and "+ new" lets them type any word.
 - Saved data is keyed `4wen:library:v1`. If its shape changes, convert old data instead of dropping it.
 - Don't show real cover art without a license that allows it.
 
