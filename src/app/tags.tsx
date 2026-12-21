@@ -1,20 +1,20 @@
 import { useState } from 'react';
-import { FlatList, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Cover } from '@/components/Cover';
+import { isDemoSong } from '@/lib/demoSongs';
 import { exportLibrary } from '@/lib/exportLibrary';
 import { useLibrary } from '@/lib/LibraryProvider';
+import { openInAppleMusic } from '@/lib/openInAppleMusic';
 import { describe, removeSong } from '@/lib/tagging';
 import { colors } from '@/lib/theme';
 import type { LibraryState, Song, Verdict } from '@/lib/types';
-
-const appleMusicSearch = (song: Song) =>
-  `https://music.apple.com/search?term=${encodeURIComponent(`${song.title} ${song.artist}`)}`;
 
 export default function TagsScreen() {
   const { state, update } = useLibrary();
   const [removed, setRemoved] = useState<{ title: string; before: LibraryState } | null>(null);
   const [exportFailed, setExportFailed] = useState(false);
+  const [openFailed, setOpenFailed] = useState(false);
 
   const remove = (song: Song) => {
     setRemoved({ title: song.title, before: state });
@@ -41,6 +41,7 @@ export default function TagsScreen() {
               </Pressable>
             </View>
           )}
+          {openFailed && <Text style={styles.problem}>Apple Music didn’t open. Try again.</Text>}
           {exportFailed && <Text style={styles.problem}>The export didn’t work. Try again.</Text>}
         </View>
       }
@@ -61,9 +62,11 @@ export default function TagsScreen() {
                 ))
               )}
               <View style={styles.actions}>
-                <Pressable accessibilityRole="link" accessibilityLabel={`Find ${item.title} in Apple Music`} hitSlop={8} onPress={() => Linking.openURL(appleMusicSearch(item))}>
-                  <Text style={styles.action}>Find in Apple Music</Text>
-                </Pressable>
+                {!isDemoSong(item) && (
+                  <Pressable accessibilityRole="link" accessibilityLabel={`Open ${item.title} in Apple Music`} hitSlop={8} onPress={() => openInAppleMusic(item).catch(() => setOpenFailed(true))}>
+                    <Text style={styles.action}>Open in Apple Music</Text>
+                  </Pressable>
+                )}
                 <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${item.title}`} hitSlop={8} onPress={() => remove(item)}>
                   <Text style={styles.quiet}>Remove</Text>
                 </Pressable>

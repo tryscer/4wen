@@ -8,7 +8,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Cover } from '@/components/Cover';
 import { VerdictButton } from '@/components/VerdictButton';
 import { WhyPanel } from '@/components/WhyPanel';
+import { isDemoSong } from '@/lib/demoSongs';
 import { useLibrary } from '@/lib/LibraryProvider';
+import { openInAppleMusic } from '@/lib/openInAppleMusic';
 import { currentSong, describe, nextSong, setReason, tapVerdict, VERDICTS } from '@/lib/tagging';
 import { colors, paletteFor, type Palette } from '@/lib/theme';
 import type { LibraryState, Song, Verdict } from '@/lib/types';
@@ -32,6 +34,7 @@ export default function TagScreen() {
   const { state, ready, saveFailed, update } = useLibrary();
   const [asking, setAsking] = useState<{ id: number; song: Song; verdict: Verdict } | null>(null);
   const [notice, setNotice] = useState<{ text: string; before: LibraryState } | null>(null);
+  const [openFailed, setOpenFailed] = useState(false);
   const askId = useRef(0);
 
   const song = currentSong(state);
@@ -65,6 +68,12 @@ export default function TagScreen() {
     update(() => notice.before);
     setNotice(null);
     setAsking(null);
+  };
+
+  const listen = () => {
+    if (!song) return;
+    setOpenFailed(false);
+    openInAppleMusic(song).catch(() => setOpenFailed(true));
   };
 
   const skip = () => {
@@ -106,6 +115,8 @@ export default function TagScreen() {
             <View style={styles.notice} accessibilityLiveRegion="polite">
               {saveFailed ? (
                 <Text style={styles.problem}>Your tags aren’t being saved on this device.</Text>
+              ) : openFailed ? (
+                <Text style={styles.problem}>Apple Music didn’t open. Try again.</Text>
               ) : notice ? (
                 <>
                   <Text style={styles.noticeText} numberOfLines={2}>{notice.text}</Text>
@@ -119,11 +130,25 @@ export default function TagScreen() {
             {button('like')}
             <View style={styles.middle}>
               {button('notNow')}
-              <Pressable style={styles.card} onPress={() => setAsking(null)} accessibilityLabel={`${song.title}, ${song.artist}`}>
-                <Cover songId={song.id} size={132} />
+              <View style={styles.card}>
+                {isDemoSong(song) ? (
+                  <Cover songId={song.id} size={132} />
+                ) : (
+                  <Pressable
+                    accessibilityRole="link"
+                    accessibilityLabel={`Listen to ${song.title} in Apple Music`}
+                    onPress={listen}
+                    style={({ pressed }) => pressed && styles.coverPressed}
+                  >
+                    <Cover songId={song.id} size={132} />
+                    <View style={styles.play}>
+                      <Ionicons name="play" size={20} color={palette.accent} style={styles.playIcon} />
+                    </View>
+                  </Pressable>
+                )}
                 <Text style={styles.title} numberOfLines={2} maxFontSizeMultiplier={1.2}>{song.title}</Text>
                 <Text style={styles.artist} numberOfLines={1} maxFontSizeMultiplier={1.2}>{song.artist}</Text>
-              </Pressable>
+              </View>
               {button('forWhen')}
             </View>
             {button('dislike')}
@@ -159,6 +184,9 @@ const styles = StyleSheet.create({
   stage: { flex: 1, alignItems: 'center', justifyContent: 'flex-end' },
   middle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginVertical: 12 },
   card: { width: 156, height: 216, borderRadius: 24, backgroundColor: colors.paper, padding: 12, alignItems: 'center' },
+  coverPressed: { opacity: 0.8 },
+  play: { position: 'absolute', right: 8, bottom: 8, width: 40, height: 40, borderRadius: 20, backgroundColor: colors.paper, alignItems: 'center', justifyContent: 'center' },
+  playIcon: { marginLeft: 3 },
   title: { fontSize: 16, lineHeight: 19, fontWeight: '700', color: colors.ink, textAlign: 'center', marginTop: 8 },
   artist: { fontSize: 13, color: colors.soft, textAlign: 'center', marginTop: 2 },
   notice: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 8, paddingHorizontal: 32 },

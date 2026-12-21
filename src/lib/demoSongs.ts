@@ -9,3 +9,5 @@ export const demoSongs: Song[] = [
   { id: 'demo-5', title: 'Second Best Umbrella', artist: 'Ines Quill' },
   { id: 'demo-6', title: 'Left at the Lighthouse', artist: 'Night Ferry Choir' },
 ];
+
+export const isDemoSong = (song: Song) => demoSongs.some((demo) => demo.id === song.id);

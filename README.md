@@ -20,8 +20,9 @@ One song sits in the middle with four buttons around it.
 - The tap is saved right away. Answering the question is optional, and it leaves after 7 seconds.
 - Answers are one word, in any language. The words you used last are offered first.
 - Tapping a button that is already on turns it off. "Not now" is the exception: it counts each time.
+- Tapping the cover opens the song in Apple Music, so you can press play there and come back to tag. The demo's made-up songs have nothing to open.
 
-Tags are stored on the device. The only thing sent anywhere is the text of a song search, which goes to [MusicBrainz](https://musicbrainz.org).
+Tags are stored on the device and never sent anywhere. Song searches go to [MusicBrainz](https://musicbrainz.org), and opening a song sends its title and artist to Apple.
 
 ## Run it
 
@@ -45,4 +46,4 @@ npm run deploy   # builds the web demo and pushes it to the gh-pages branch
 
 ## Not in version 1
 
-Playing music, real cover art, connecting to Apple Music, and recommendations.
+Playing music inside the app, real cover art, reading your Apple Music history, and recommendations.

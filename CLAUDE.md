@@ -9,6 +9,7 @@ A one-handed song-tagging app. Read `README.md` for what it does.
 - `src/lib/tagging.ts`: every rule about answers, words and the song list, as pure functions. Change behavior here, with a test.
 - `src/lib/LibraryProvider.tsx`: holds the state and saves it on the device.
 - `src/lib/musicbrainz.ts`: song search.
+- `src/lib/appleMusic.ts`: finds a song's Apple Music link. `openInAppleMusic.ts` opens it.
 - `src/app/`: the screens. `index` tags, `add` finds songs, `tags` reviews and exports.
 - `src/components/`: the cover, the four buttons, and the panel that asks why.
 
