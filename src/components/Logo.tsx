@@ -1,28 +1,29 @@
-import Svg, { Circle, Path } from 'react-native-svg';
+import { useId } from 'react';
+import Svg, { Circle, Defs, G, Mask, Path, Rect } from 'react-native-svg';
 
 import type { Palette } from '@/lib/theme';
 
-// One point of the compass, aimed up; the other three are the same shape turned.
-const POINT = 'M50 4 L64 26 C66 31 59 37 50 37 C41 37 34 31 36 26 Z';
+// Four notches cut into the record's edge, one for each way you can swipe.
+const NOTCHES = 'M50 -2 L60 14 H40 Z M50 102 L60 86 H40 Z M-2 50 L14 40 V60 Z M102 50 L86 40 V60 Z';
 
-/**
- * The 4wen mark: a compass of the four ways you can swipe, around a play button.
- * It takes the current song's colours, so it changes with the background.
- */
+/** The 4wen mark: a record with four notches at its edge. It takes the current song's colours. */
 export function Logo({ size, palette }: { size: number; palette: Palette }) {
-  const points = [
-    { angle: 0, fill: palette.accent, opacity: 1 },
-    { angle: 90, fill: palette.glow, opacity: 1 },
-    { angle: 180, fill: palette.accent, opacity: 0.55 },
-    { angle: 270, fill: palette.glow, opacity: 0.6 },
-  ];
+  const id = `notches-${useId().replace(/:/g, '')}`;
   return (
     <Svg width={size} height={size} viewBox="0 0 100 100" accessibilityLabel="4wen logo">
-      {points.map(({ angle, fill, opacity }) => (
-        <Path key={angle} d={POINT} fill={fill} opacity={opacity} transform={`rotate(${angle} 50 50)`} />
-      ))}
-      <Circle cx={50} cy={50} r={12} fill="#FFFFFF" />
-      <Path d="M46 43.5 L57 50 L46 56.5 Z" fill={palette.accent} />
+      <Defs>
+        <Mask id={id}>
+          <Rect width="100" height="100" fill="#fff" />
+          <Path d={NOTCHES} fill="#000" />
+        </Mask>
+      </Defs>
+      <G mask={`url(#${id})`}>
+        <Circle cx={50} cy={50} r={46} fill={palette.accent} />
+        <Circle cx={50} cy={50} r={33} fill="none" stroke="#fff" strokeOpacity={0.25} strokeWidth={2} />
+        <Circle cx={50} cy={50} r={24} fill="none" stroke="#fff" strokeOpacity={0.25} strokeWidth={2} />
+      </G>
+      <Circle cx={50} cy={50} r={14} fill={palette.glow} />
+      <Circle cx={50} cy={50} r={3.5} fill={palette.accent} />
     </Svg>
   );
 }

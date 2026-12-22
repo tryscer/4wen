@@ -6,11 +6,13 @@ export const colors = {
   problem: '#A3262B',
 };
 
+/** Unbounded (wide and round) for the name, titles and headings; Manrope for everything else. */
 export const fonts = {
-  regular: 'BricolageGrotesque_400Regular',
-  medium: 'BricolageGrotesque_500Medium',
-  bold: 'BricolageGrotesque_700Bold',
-  heavy: 'BricolageGrotesque_800ExtraBold',
+  regular: 'Manrope_400Regular',
+  medium: 'Manrope_600SemiBold',
+  bold: 'Manrope_700Bold',
+  heavy: 'Unbounded_700Bold',
+  display: 'Unbounded_800ExtraBold',
 };
 
 /**

@@ -559,8 +559,11 @@ function Behind({ song, values: v, card }: { song: Song; values: Values; card: S
     };
   });
   return (
-    <Animated.View entering={FadeIn.duration(260)} style={[styles.behind, style]} aria-hidden>
-      <CardFace song={song} card={card} palette={palette} />
+    // The fade-in sits on a wrapper, so it doesn't fight the opacity the swipe animates.
+    <Animated.View entering={FadeIn.duration(260)} style={styles.behind} aria-hidden>
+      <Animated.View style={style}>
+        <CardFace song={song} card={card} palette={palette} />
+      </Animated.View>
     </Animated.View>
   );
 }
@@ -612,7 +615,7 @@ function Hint({ verdict, index, values: v, palette, card, stage }: HintProps) {
       transform: [{ scale: 1 + 0.16 * lift }],
     };
   });
-  const offset = { x: d.x * Math.min(card.w / 2 + 32, stage.w / 2 - 30), y: d.y * (card.h / 2 + 30) };
+  const offset = { x: d.x * Math.min(card.w / 2 + 34, stage.w / 2 - 35), y: d.y * (card.h / 2 + 30) };
   return (
     <View
       aria-hidden
@@ -771,7 +774,7 @@ const styles = StyleSheet.create({
   },
   stampText: { fontFamily: fonts.heavy, fontSize: 24, textTransform: 'uppercase', letterSpacing: 1.5 },
   hintSpot: { position: 'absolute' },
-  hint: { alignItems: 'center', gap: 2, width: 58 },
+  hint: { alignItems: 'center', gap: 2, width: 66 },
   hintText: { fontFamily: fonts.bold, fontSize: 12, textAlign: 'center' },
   middle: {
     position: 'absolute',
@@ -804,7 +807,7 @@ const styles = StyleSheet.create({
   face: { flex: 1, backfaceVisibility: 'hidden' },
   backFace: { ...StyleSheet.absoluteFill },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 46 },
-  brand: { fontFamily: fonts.heavy, fontSize: 26, letterSpacing: -0.8 },
+  brand: { fontFamily: fonts.display, fontSize: 24, letterSpacing: -0.6 },
   bar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, minHeight: 64 },
   middleBar: { flex: 1, alignItems: 'center', gap: 4 },
   what: { paddingHorizontal: 12, paddingVertical: 4, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.6)' },

@@ -1,3 +1,4 @@
+import { BlurView } from 'expo-blur';
 import { useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -17,8 +18,11 @@ export function About({ palette, bottomInset, onBack }: { palette: Palette; bott
 
   return (
     <View style={[styles.card, { marginBottom: bottomInset + 10 }]}>
+      {/* Frosted glass: the song's drifting colours show through, softened. */}
+      <BlurView intensity={40} tint="light" style={StyleSheet.absoluteFill} />
+      <View style={[StyleSheet.absoluteFill, styles.glass]} />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Logo size={56} palette={palette} />
+        <Logo size={60} palette={palette} />
         <Text style={[styles.title, { color: palette.accent }]} accessibilityRole="header">
           4wen (POC) - More Control Over Your Music
         </Text>
@@ -43,14 +47,14 @@ export function About({ palette, bottomInset, onBack }: { palette: Palette; bott
             value={thoughts}
             onChangeText={setThoughts}
             multiline
-            style={[styles.input, { borderColor: palette.accent }]}
+            style={styles.input}
           />
           <Pressable
             accessibilityRole="button"
             accessibilityHint="Opens your email app with your message"
             disabled={!thoughts.trim()}
             onPress={send}
-            style={({ pressed }) => [styles.send, { borderColor: palette.accent }, !thoughts.trim() && styles.off, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.chip, styles.send, !thoughts.trim() && styles.off, pressed && styles.pressed]}
           >
             <Text style={[styles.sendText, { color: palette.accent }]}>Send</Text>
           </Pressable>
@@ -59,7 +63,7 @@ export function About({ palette, bottomInset, onBack }: { palette: Palette; bott
       <Pressable
         accessibilityRole="button"
         onPress={onBack}
-        style={({ pressed }) => [styles.back, { backgroundColor: palette.accent }, pressed && styles.pressed]}
+        style={({ pressed }) => [styles.chip, styles.back, { backgroundColor: palette.accent }, pressed && styles.pressed]}
       >
         <Text style={styles.backText}>Back to the music</Text>
       </Pressable>
@@ -68,29 +72,54 @@ export function About({ palette, bottomInset, onBack }: { palette: Palette; bott
 }
 
 const styles = StyleSheet.create({
+  // The same rounded corners, white edge and shadow as the song card, but see-through.
   card: {
     flex: 1,
     marginHorizontal: 12,
     marginTop: 8,
-    borderRadius: 32,
-    backgroundColor: colors.paper,
+    borderRadius: 34,
     overflow: 'hidden',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255,255,255,0.75)',
     shadowColor: '#1B1035',
-    shadowOpacity: 0.22,
+    shadowOpacity: 0.18,
     shadowRadius: 30,
     shadowOffset: { width: 0, height: 16 },
     elevation: 10,
   },
-  content: { padding: 24, paddingBottom: 12, gap: 14 },
-  title: { fontFamily: fonts.heavy, fontSize: 26, lineHeight: 31, letterSpacing: -0.5, marginTop: 4 },
-  body: { fontFamily: fonts.regular, fontSize: 17, lineHeight: 24, color: colors.ink },
+  glass: { backgroundColor: 'rgba(255,255,255,0.42)' },
+  content: { padding: 26, paddingBottom: 14, gap: 18 },
+  title: { fontFamily: fonts.heavy, fontSize: 27, lineHeight: 35, letterSpacing: -0.4, marginTop: 4 },
+  body: { fontFamily: fonts.medium, fontSize: 20, lineHeight: 30, color: colors.ink },
   link: { fontFamily: fonts.bold, textDecorationLine: 'underline' },
-  form: { gap: 10, marginTop: 2 },
-  input: { minHeight: 96, borderWidth: 2, borderRadius: 18, padding: 14, fontFamily: fonts.regular, fontSize: 16, color: colors.ink, textAlignVertical: 'top' },
-  send: { alignSelf: 'flex-end', minHeight: 44, paddingHorizontal: 22, borderRadius: 16, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  sendText: { fontFamily: fonts.bold, fontSize: 15 },
-  off: { opacity: 0.4 },
-  back: { margin: 16, marginTop: 4, minHeight: 54, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  backText: { fontFamily: fonts.bold, fontSize: 16, color: colors.paper },
-  pressed: { transform: [{ scale: 0.97 }] },
+  form: { gap: 12, marginTop: 2 },
+  input: {
+    minHeight: 110,
+    borderRadius: 22,
+    padding: 16,
+    backgroundColor: 'rgba(255,255,255,0.8)',
+    fontFamily: fonts.medium,
+    fontSize: 18,
+    color: colors.ink,
+    textAlignVertical: 'top',
+  },
+  // Buttons look like the words in the fan.
+  chip: {
+    minHeight: 52,
+    borderRadius: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 26,
+    shadowColor: '#1B1035',
+    shadowOpacity: 0.16,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 6,
+  },
+  send: { alignSelf: 'flex-end', backgroundColor: 'rgba(255,255,255,0.96)' },
+  sendText: { fontFamily: fonts.bold, fontSize: 17 },
+  off: { opacity: 0.45 },
+  back: { margin: 16, marginTop: 6 },
+  backText: { fontFamily: fonts.bold, fontSize: 18, color: colors.paper },
+  pressed: { transform: [{ scale: 0.96 }] },
 });
