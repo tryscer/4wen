@@ -4,7 +4,8 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
 
 import { useLibrary } from '@/lib/LibraryProvider';
-import { addWords, checkWord, CLOUD_WORDS, MAX_WORD_LENGTH, removeWord, STARTERS } from '@/lib/tagging';
+import { addWords, checkWord, MAX_WORD_LENGTH, OWN_WORDS, removeWord } from '@/lib/tagging';
+import { bankGroups } from '@/lib/wordbank';
 import { colors, fonts } from '@/lib/theme';
 import type { WordSet } from '@/lib/types';
 
@@ -18,7 +19,8 @@ export default function WordsScreen() {
   return (
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Text style={styles.lead}>
-        The first {CLOUD_WORDS} words in each group open in the fan when you swipe. Words you add go first.
+        Your {OWN_WORDS} latest words always open in the fan. The rest of the fan is a different mix for every song, from your other
+        words and the lists below, which come from music research and Spotify’s own track data.
       </Text>
       {SETS.map((group) => (
         <Group key={group.set} {...group} />
@@ -32,7 +34,9 @@ function Group({ set, title, hint }: { set: WordSet; title: string; hint: string
   const [text, setText] = useState('');
   const [problem, setProblem] = useState('');
   const words = state.words[set];
-  const starters = STARTERS[set].filter((w) => !words.includes(w)).slice(0, 12);
+  const groups = bankGroups(set)
+    .map((g) => ({ ...g, words: g.words.filter((w) => !words.includes(w)) }))
+    .filter((g) => g.words.length > 0);
 
   // Several words at once are fine: "bass, drums synth" adds three.
   const submit = () => {
@@ -76,7 +80,7 @@ function Group({ set, title, hint }: { set: WordSet; title: string; hint: string
 
       <Animated.View layout={LinearTransition.duration(180)} style={styles.chips}>
         {words.map((word, i) => {
-          const inFan = i < CLOUD_WORDS;
+          const inFan = i < OWN_WORDS;
           return (
             <Animated.View key={word} entering={FadeIn} exiting={FadeOut} layout={LinearTransition.duration(180)} style={[styles.chip, inFan ? styles.chipFan : styles.chipRest]}>
               <Text style={[styles.chipText, inFan && styles.chipTextFan]}>{word}</Text>
@@ -88,11 +92,13 @@ function Group({ set, title, hint }: { set: WordSet; title: string; hint: string
         })}
       </Animated.View>
 
-      {starters.length > 0 && (
-        <>
-          <Text style={styles.subhead}>Ideas, tap to add</Text>
+      {words.length === 0 && <Text style={styles.hint}>None yet. Words you answer with or add land here.</Text>}
+
+      {groups.map(({ group, words: ideas }) => (
+        <View key={group}>
+          <Text style={styles.subhead}>{group}</Text>
           <View style={styles.chips}>
-            {starters.map((word) => (
+            {ideas.map((word) => (
               <Pressable
                 key={word}
                 accessibilityRole="button"
@@ -105,8 +111,8 @@ function Group({ set, title, hint }: { set: WordSet; title: string; hint: string
               </Pressable>
             ))}
           </View>
-        </>
-      )}
+        </View>
+      ))}
     </View>
   );
 }

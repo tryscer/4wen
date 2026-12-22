@@ -1,10 +1,14 @@
 import { demoSongs } from './demoSongs';
+import { hash, seeded } from './theme';
+import { bankWords } from './wordbank';
 import type { LibraryState, Song, Verdict, WordSet } from './types';
 
 export const MAX_WORD_LENGTH = 20;
 
-/** How many of your recent words the fan offers, next to "+ new". */
+/** How many words the fan offers, next to "+ new". */
 export const CLOUD_WORDS = 6;
+/** How many of those are always your own latest words; the rest change from song to song. */
+export const OWN_WORDS = 3;
 
 export const VERDICTS: Record<Verdict, { label: string; question: string; wordSet: WordSet; done: string }> = {
   like: { label: 'Like', question: 'What gets me is the…', wordSet: 'part', done: 'Liked' },
@@ -17,22 +21,14 @@ export const firstLibrary: LibraryState = {
   songs: demoSongs,
   current: 0,
   answers: {},
-  words: {
-    part: ['voice', 'beat', 'lyrics', 'melody', 'chorus', 'guitar', 'mood', 'production'],
-    moment: ['driving', 'working', 'cooking', 'running', 'sleeping', 'partying', 'focusing', 'sad'],
-  },
+  // Your own words: the ones you've used or added, latest first. The fan fills up from the word bank.
+  words: { part: [], moment: [] },
 };
 
-/** Words offered as suggestions when you add your own. Never added unless you tap one. */
-export const STARTERS: Record<WordSet, string[]> = {
-  part: [
-    'bass', 'drums', 'piano', 'strings', 'synth', 'harmony', 'rhythm', 'tempo', 'energy', 'intro', 'ending', 'bridge',
-    'solo', 'hook', 'groove', 'tone', 'words', 'story', 'sound', 'vibe', 'nostalgia', 'singer', 'rap', 'whistle',
-  ],
-  moment: [
-    'cleaning', 'reading', 'walking', 'studying', 'gym', 'shower', 'morning', 'night', 'rain', 'summer', 'happy',
-    'angry', 'alone', 'friends', 'dancing', 'dinner', 'flying', 'waking', 'coding', 'writing', 'beach', 'road',
-  ],
+/** Starting words older versions put in every library. Converting a saved library drops the ones never used. */
+const OLD_STARTERS: Record<WordSet, string[]> = {
+  part: ['voice', 'beat', 'lyrics', 'melody', 'chorus', 'guitar', 'mood', 'production'],
+  moment: ['driving', 'working', 'cooking', 'running', 'sleeping', 'partying', 'focusing', 'sad'],
 };
 
 export function currentSong(state: LibraryState): Song | undefined {
@@ -49,8 +45,21 @@ export function nextSong(state: LibraryState): LibraryState {
   return { ...state, current: (state.current + 1) % state.songs.length };
 }
 
-export function cloudWords(state: LibraryState, verdict: Verdict): string[] {
-  return state.words[VERDICTS[verdict].wordSet].slice(0, CLOUD_WORDS);
+/**
+ * The six words the fan offers for a song: your three latest words, then a mix that
+ * changes from song to song, drawn from the rest of your words and the word bank.
+ * The same song always gets the same mix, so the fan doesn't reshuffle mid-swipe.
+ */
+export function cloudWords(state: LibraryState, verdict: Verdict, songId = currentSong(state)?.id ?? ''): string[] {
+  const set = VERDICTS[verdict].wordSet;
+  const own = state.words[set].slice(0, OWN_WORDS);
+  const rest = [...state.words[set].slice(OWN_WORDS), ...bankWords(set)].filter((w, i, all) => !own.includes(w) && all.indexOf(w) === i);
+  const random = seeded(hash(songId + set));
+  for (let i = rest.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [rest[i], rest[j]] = [rest[j], rest[i]];
+  }
+  return [...own, ...rest].slice(0, CLOUD_WORDS);
 }
 
 /**
@@ -103,19 +112,32 @@ export function describe(verdict: Verdict, word?: string): string {
   return word ? withWord + word : plain;
 }
 
+/** Every word you've answered with in one set. */
+function usedWords(state: LibraryState, set: WordSet): Set<string> {
+  const used = new Set<string>();
+  for (const answers of Object.values(state.answers)) {
+    for (const [verdict, a] of Object.entries(answers)) {
+      if (a?.word && VERDICTS[verdict as Verdict].wordSet === set) used.add(a.word);
+    }
+  }
+  return used;
+}
+
 /**
- * Brings a saved library up to date, keeping everything in it: adds any built-in songs
- * it doesn't have, and adds the newer starting words after the words already there.
+ * Brings a saved library up to date, keeping everything that's yours: adds any built-in
+ * songs it doesn't have, and drops the starting words older versions added that you
+ * never answered with (they're all in the word bank, so the fan still offers them).
  */
 export function withDeck(state: LibraryState): LibraryState {
   const have = new Set(state.songs.map((song) => song.id));
   const missing = demoSongs.filter((song) => !have.has(song.id));
   const songs = missing.length ? [...state.songs, ...missing] : state.songs;
-  const fill = (set: WordSet) => {
-    const extra = firstLibrary.words[set].filter((w) => !state.words[set].includes(w));
-    return extra.length ? [...state.words[set], ...extra] : state.words[set];
+  const tidy = (set: WordSet) => {
+    const used = usedWords(state, set);
+    const kept = state.words[set].filter((w) => used.has(w) || !OLD_STARTERS[set].includes(w));
+    return kept.length === state.words[set].length ? state.words[set] : kept;
   };
-  const words = { part: fill('part'), moment: fill('moment') };
+  const words = { part: tidy('part'), moment: tidy('moment') };
   const same = songs === state.songs && words.part === state.words.part && words.moment === state.words.moment;
   return same ? state : { ...state, songs, words };
 }
@@ -127,20 +149,20 @@ export function addWords(state: LibraryState, set: WordSet, added: string[]): Li
   return { ...state, words: { ...state.words, [set]: [...fresh, ...state.words[set].filter((w) => !fresh.includes(w))] } };
 }
 
-/** Removes a word from the fan. Songs already tagged with it keep it. */
+/** Removes one of your words. Songs already tagged with it keep it, and a bank word can still come up in the mix. */
 export function removeWord(state: LibraryState, set: WordSet, word: string): LibraryState {
   if (!state.words[set].includes(word)) return state;
   return { ...state, words: { ...state.words, [set]: state.words[set].filter((w) => w !== word) } };
 }
 
 /**
- * What to offer while typing: your own words first, then starter words, all starting
+ * What to offer while typing: your own words first, then the word bank, all starting
  * with what you've typed. Words already in the fan are left out, since you can pick
  * those there. Up to six.
  */
 export function suggestions(state: LibraryState, set: WordSet, typed: string, inFan: string[]): string[] {
   const start = typed.trim().toLowerCase();
-  const pool = [...state.words[set], ...STARTERS[set]];
+  const pool = [...state.words[set], ...bankWords(set)];
   const seen = new Set<string>();
   const out: string[] = [];
   for (const w of pool) {

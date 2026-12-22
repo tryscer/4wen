@@ -23,6 +23,8 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { Backdrop } from '@/components/Backdrop';
 import { Cover } from '@/components/Cover';
 import { NowPlaying } from '@/components/NowPlaying';
+import { About } from '@/components/About';
+import { Logo } from '@/components/Logo';
 import { TypeWord } from '@/components/TypeWord';
 import { useLibrary } from '@/lib/LibraryProvider';
 import {
@@ -116,6 +118,8 @@ export default function SwipeScreen() {
   const { state, ready, saveFailed, update } = useLibrary();
   const [notice, setNotice] = useState<Notice | null>(null);
   const [typing, setTyping] = useState<Verdict | null>(null);
+  const [about, setAbout] = useState(false);
+  const flip = useSharedValue(0);
   const [stageSize, setStageSize] = useState<Size>({ w: 0, h: 0 });
   const v = useSwipeValues();
   const stage = useRef<ComponentRef<typeof View>>(null);
@@ -240,7 +244,7 @@ export default function SwipeScreen() {
 
   const live = useRef({ flyOut, busy: false });
   useEffect(() => {
-    live.current = { flyOut, busy: typing !== null || !v.enabled.get() };
+    live.current = { flyOut, busy: about || typing !== null || !v.enabled.get() };
   });
 
   useEffect(() => {
@@ -348,6 +352,25 @@ export default function SwipeScreen() {
     setTyping(null);
   };
 
+  /** Turns the whole screen over like a card, to the note about what this is. The music waits. */
+  const turn = (over: boolean) => {
+    setAbout(over);
+    v.enabled.set(!over && typing === null);
+    flip.set(withTiming(over ? 1 : 0, { duration: reduced ? 220 : 620, easing: Easing.inOut(Easing.cubic) }));
+  };
+  const front = useAnimatedStyle(() => {
+    const f = flip.get();
+    return reduced
+      ? { opacity: 1 - f }
+      : { opacity: f < 0.5 ? 1 : 0, transform: [{ perspective: 1400 }, { rotateY: `${f * 180}deg` }, { scale: 1 - Math.sin(f * Math.PI) * 0.08 }] };
+  });
+  const backSide = useAnimatedStyle(() => {
+    const f = flip.get();
+    return reduced
+      ? { opacity: f }
+      : { opacity: f < 0.5 ? 0 : 1, transform: [{ perspective: 1400 }, { rotateY: `${f * 180 - 180}deg` }, { scale: 1 - Math.sin(f * Math.PI) * 0.08 }] };
+  });
+
   if (!ready || !song) return <View style={[styles.screen, { backgroundColor: palette.top }]} />;
 
   return (
@@ -355,57 +378,74 @@ export default function SwipeScreen() {
       <Backdrop songId={song.id} palette={palette} />
 
       <View style={[styles.column, { paddingTop: insets.top }]}>
-        <View ref={stage} onLayout={onLayout} style={styles.stage}>
-          {ORDER.map((verdict, index) => (
-            <Hint key={verdict} verdict={verdict} index={index} values={v} palette={palette} card={card} stage={shownStage} />
-          ))}
+        <Animated.View style={[styles.face, front]} pointerEvents={about ? 'none' : 'auto'} aria-hidden={about}>
+          <View style={styles.header}>
+            <Logo size={30} palette={palette} />
+            <Text style={[styles.brand, { color: palette.accent }]} accessibilityRole="header">
+              4wen
+            </Text>
+          </View>
+          <View ref={stage} onLayout={onLayout} style={styles.stage}>
+            {ORDER.map((verdict, index) => (
+              <Hint key={verdict} verdict={verdict} index={index} values={v} palette={palette} card={card} stage={shownStage} />
+            ))}
 
-          <View style={[styles.cardSpot, { width: card.w, height: card.h }]}>
-            {upcoming && <Behind key={upcoming.id} song={upcoming} values={v} card={card} />}
-            <GestureDetector gesture={gesture} touchAction="none" userSelect="none">
-              <SwipeCard song={song} palette={palette} card={card} values={v} onAction={flyOut} />
-            </GestureDetector>
-            <Ghost values={v} />
+            <View style={[styles.cardSpot, { width: card.w, height: card.h }]}>
+              {upcoming && <Behind key={upcoming.id} song={upcoming} values={v} card={card} />}
+              <GestureDetector gesture={gesture} touchAction="none" userSelect="none">
+                <SwipeCard song={song} palette={palette} card={card} values={v} paused={about} onAction={flyOut} />
+              </GestureDetector>
+              <Ghost values={v} />
+            </View>
+
+            {ORDER.map((verdict, index) => (
+              <FanView key={verdict} verdict={verdict} index={index} words={words[index]} values={v} palette={palette} />
+            ))}
           </View>
 
-          {ORDER.map((verdict, index) => (
-            <FanView key={verdict} verdict={verdict} index={index} words={words[index]} values={v} palette={palette} />
-          ))}
-        </View>
-
-        <View style={[styles.bar, { paddingBottom: insets.bottom + 8 }]}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Undo"
-            disabled={!notice}
-            onPress={undo}
-            style={({ pressed }) => [styles.barButton, !notice && styles.hidden, pressed && styles.pressed]}
-          >
-            <Ionicons name="arrow-undo" size={22} color={palette.accent} />
-          </Pressable>
-          <Text style={[styles.notice, saveFailed && styles.problem]} numberOfLines={2} accessibilityLiveRegion="polite">
-            {saveFailed ? 'Your tags aren’t being saved on this device.' : (notice?.text ?? 'Swipe the song. Keep going toward a word to say why.')}
-          </Text>
-          <Link href="/tags" asChild>
-            <Pressable accessibilityRole="link" accessibilityLabel="Your tags" style={({ pressed }) => [styles.barButton, pressed && styles.pressed]}>
-              <Ionicons name="albums" size={22} color={palette.accent} />
+          <View style={[styles.bar, { paddingBottom: insets.bottom + 8 }]}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Undo"
+              disabled={!notice}
+              onPress={undo}
+              style={({ pressed }) => [styles.barButton, !notice && styles.hidden, pressed && styles.pressed]}
+            >
+              <Ionicons name="arrow-undo" size={22} color={palette.accent} />
             </Pressable>
-          </Link>
-        </View>
+            <View style={styles.middleBar}>
+              <Text style={[styles.notice, saveFailed && styles.problem]} numberOfLines={2} accessibilityLiveRegion="polite">
+                {saveFailed ? 'Your tags aren’t being saved on this device.' : (notice?.text ?? 'Swipe the song. Keep going toward a word to say why.')}
+              </Text>
+              <Pressable accessibilityRole="button" onPress={() => turn(true)} hitSlop={8} style={({ pressed }) => [styles.what, pressed && styles.pressed]}>
+                <Text style={[styles.whatText, { color: palette.accent }]}>What is this?</Text>
+              </Pressable>
+            </View>
+            <Link href="/tags" asChild>
+              <Pressable accessibilityRole="link" accessibilityLabel="Your tags" style={({ pressed }) => [styles.barButton, pressed && styles.pressed]}>
+                <Ionicons name="albums" size={22} color={palette.accent} />
+              </Pressable>
+            </Link>
+          </View>
 
-        {typing && (
-          <TypeWord
-            key={song.id + typing}
-            verdict={typing}
-            state={state}
-            inFan={cloudWords(state, typing)}
-            palette={palette}
-            bottomInset={insets.bottom}
-            onSave={(word) => flyOut(typing, word)}
-            onSkip={() => flyOut(typing)}
-            onCancel={cancelTyping}
-          />
-        )}
+          {typing && (
+            <TypeWord
+              key={song.id + typing}
+              verdict={typing}
+              state={state}
+              inFan={cloudWords(state, typing)}
+              palette={palette}
+              bottomInset={insets.bottom}
+              onSave={(word) => flyOut(typing, word)}
+              onSkip={() => flyOut(typing)}
+              onCancel={cancelTyping}
+            />
+          )}
+        </Animated.View>
+
+        <Animated.View style={[styles.face, styles.backFace, backSide]} pointerEvents={about ? 'auto' : 'none'} aria-hidden={!about}>
+          {about && <About palette={palette} bottomInset={insets.bottom} onBack={() => turn(false)} />}
+        </Animated.View>
       </View>
     </KeyboardAvoidingView>
   );
@@ -423,9 +463,9 @@ function stillness(v: Values) {
   return Math.max(0, 1 - Math.hypot(v.tx.get(), v.ty.get()) / 16) * (1 - v.fly.get()) * (1 - v.park.get()) * (1 - v.back.get());
 }
 
-type CardProps = { song: Song; palette: Palette; card: Size; values: Values; onAction: (verdict: Verdict) => void };
+type CardProps = { song: Song; palette: Palette; card: Size; values: Values; paused: boolean; onAction: (verdict: Verdict) => void };
 
-function SwipeCard({ song, palette, card, values: v, onAction }: CardProps) {
+function SwipeCard({ song, palette, card, values: v, paused, onAction }: CardProps) {
   const style = useAnimatedStyle(() => {
     const verdict = v.dir.get() >= 0 ? ORDER[v.dir.get()] : undefined;
     // Once the answer counts, the card stays put while the thumb picks a word.
@@ -470,7 +510,7 @@ function SwipeCard({ song, palette, card, values: v, onAction }: CardProps) {
       onAccessibilityAction={(event) => onAction(event.nativeEvent.actionName as Verdict)}
       style={[styles.grab, style]}
     >
-      <CardFace song={song} card={card} palette={palette} playing />
+      <CardFace song={song} card={card} palette={palette} playing paused={paused} />
       {ORDER.map((verdict, index) => (
         <Stamp key={verdict} verdict={verdict} index={index} values={v} palette={palette} />
       ))}
@@ -478,13 +518,15 @@ function SwipeCard({ song, palette, card, values: v, onAction }: CardProps) {
   );
 }
 
-function CardFace({ song, card, palette, playing = false }: { song: Song; card: Size; palette: Palette; playing?: boolean }) {
+type FaceProps = { song: Song; card: Size; palette: Palette; playing?: boolean; paused?: boolean };
+
+function CardFace({ song, card, palette, playing = false, paused = false }: FaceProps) {
   const inset = Math.round(card.w * 0.07);
   const size = card.w - inset * 2;
   return (
     <View style={[styles.card, { width: card.w, height: card.h, padding: inset, borderRadius: card.w * 0.11 }]}>
       {playing ? (
-        <NowPlaying key={song.id} songId={song.id} palette={palette} size={size}>
+        <NowPlaying key={song.id} songId={song.id} palette={palette} size={size} paused={paused}>
           <Cover songId={song.id} size={size} />
         </NowPlaying>
       ) : (
@@ -759,10 +801,17 @@ const styles = StyleSheet.create({
   },
   chipNew: { borderWidth: 2, borderStyle: 'dashed' },
   chipText: { fontFamily: fonts.bold, fontSize: 16 },
+  face: { flex: 1, backfaceVisibility: 'hidden' },
+  backFace: { ...StyleSheet.absoluteFill },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 46 },
+  brand: { fontFamily: fonts.heavy, fontSize: 26, letterSpacing: -0.8 },
   bar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, minHeight: 64 },
+  middleBar: { flex: 1, alignItems: 'center', gap: 4 },
+  what: { paddingHorizontal: 12, paddingVertical: 4, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.6)' },
+  whatText: { fontFamily: fonts.bold, fontSize: 13 },
   barButton: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.7)' },
   hidden: { opacity: 0 },
   pressed: { transform: [{ scale: 0.92 }] },
-  notice: { flex: 1, fontFamily: fonts.medium, fontSize: 14, lineHeight: 19, color: colors.ink, textAlign: 'center', paddingHorizontal: 8 },
+  notice: { alignSelf: 'stretch', fontFamily: fonts.medium, fontSize: 14, lineHeight: 19, color: colors.ink, textAlign: 'center', paddingHorizontal: 8 },
   problem: { color: colors.problem },
 });

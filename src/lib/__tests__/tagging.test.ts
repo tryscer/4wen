@@ -1,4 +1,5 @@
-import { addWords, removeWord, STARTERS, suggestions, withDeck, answer, checkWord, cloudWords, currentSong, describe as phrase, firstLibrary, parseLibrary, setReason, upcomingSong } from '../tagging';
+import { BANK, bankWords, SOURCES } from '../wordbank';
+import { addWords, OWN_WORDS, removeWord, suggestions, withDeck, answer, checkWord, cloudWords, currentSong, describe as phrase, firstLibrary, parseLibrary, setReason, upcomingSong } from '../tagging';
 import type { LibraryState } from '../types';
 
 const AT = '2026-12-22T10:00:00.000Z';
@@ -21,12 +22,29 @@ describe('answering', () => {
     const state = answer(library, 'like', AT, 'guitar');
     expect(state.answers.a.like).toMatchObject({ word: 'guitar', count: 1 });
     expect(cloudWords(state, 'dislike')[0]).toBe('guitar');
-    expect(cloudWords(state, 'forWhen')).toEqual(firstLibrary.words.moment.slice(0, 6));
+    expect(cloudWords(state, 'forWhen')).not.toContain('guitar');
   });
 
-  it('offers six words at most', () => {
-    expect(cloudWords(library, 'like')).toHaveLength(6);
-    expect(cloudWords({ ...library, words: { ...library.words, part: ['a', 'b'] } }, 'like')).toEqual(['a', 'b']);
+  it('offers six different words, always your latest three first', () => {
+    const state = addWords(library, 'part', ['a', 'b', 'c', 'd']);
+    const fan = cloudWords(state, 'like');
+    expect(fan).toHaveLength(6);
+    expect(new Set(fan).size).toBe(6);
+    expect(fan.slice(0, OWN_WORDS)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('shows a different mix for each song, and the same mix for the same song', () => {
+    const fans = ['a', 'b', 'c', 'd', 'e'].map((id) => cloudWords(library, 'forWhen', id).join());
+    expect(new Set(fans).size).toBeGreaterThan(1);
+    expect(cloudWords(library, 'forWhen', 'a')).toEqual(cloudWords(library, 'forWhen', 'a'));
+  });
+
+  it('draws from a bank far bigger than the fan', () => {
+    expect(bankWords('part').length).toBeGreaterThanOrEqual(60);
+    expect(bankWords('moment').length).toBeGreaterThanOrEqual(50);
+    // Over many songs, most of the bank gets a turn.
+    const seen = new Set(Array.from({ length: 200 }, (_, i) => cloudWords(library, 'like', `song-${i}`)).flat());
+    expect(seen.size).toBeGreaterThan(bankWords('part').length * 0.8);
   });
 
   it('lets one song have a like and a moment, but not a like and a dislike', () => {
@@ -77,7 +95,7 @@ describe('typed words', () => {
 describe('your words', () => {
   it('adds new words at the front, once each', () => {
     const state = addWords(library, 'part', ['bass', 'voice', 'bass']);
-    expect(state.words.part.slice(0, 3)).toEqual(['bass', 'voice', 'beat']);
+    expect(state.words.part).toEqual(['bass', 'voice']);
     expect(state.words.part.filter((w) => w === 'voice')).toHaveLength(1);
     expect(addWords(library, 'part', [])).toBe(library);
   });
@@ -90,14 +108,29 @@ describe('your words', () => {
     expect(removeWord(state, 'part', 'nothing')).toBe(state);
   });
 
-  it('suggests your own words first, then starters, matching what was typed', () => {
-    const state = addWords(library, 'part', ['bassline']);
+  it('suggests your own words first, then the bank, matching what was typed', () => {
+    const state = addWords(library, 'part', ['basslines']);
     const inFan = cloudWords(state, 'like');
-    expect(suggestions(state, 'part', 'bas', [])).toEqual(['bassline', 'bass']);
-    expect(suggestions(state, 'part', '', inFan)).not.toContain('bassline');
+    expect(suggestions(state, 'part', 'bass', [])).toEqual(['basslines', 'bassline']);
+    expect(suggestions(state, 'part', '', inFan)).not.toContain('basslines');
     expect(suggestions(state, 'part', '', inFan)).toHaveLength(6);
-    expect(suggestions(state, 'part', 'bass', [])).toEqual(['bassline']);
-    expect(STARTERS.moment.every((w) => !w.includes(' '))).toBe(true);
+  });
+});
+
+describe('the word bank', () => {
+  it('holds single words, once each, that pass the word check', () => {
+    for (const set of ['part', 'moment'] as const) {
+      const words = bankWords(set);
+      expect(new Set(words).size).toBe(words.length);
+      for (const word of words) expect(checkWord(word)).toEqual({ ok: true, word });
+    }
+  });
+
+  it('names a known source for every word', () => {
+    for (const b of [...BANK.part, ...BANK.moment]) {
+      expect(b.sources.length).toBeGreaterThan(0);
+      for (const s of b.sources) expect(SOURCES[s]).toBeDefined();
+    }
   });
 });
 
@@ -119,13 +152,15 @@ describe('saved data', () => {
     expect(withDeck(state)).toBe(state);
   });
 
-  it('adds the newer starting words after the words someone already has', () => {
-    const old = { ...library, words: { part: ['guitar', 'voice', 'beat'], moment: ['נהיגה'] } };
+  it('keeps your own words from an older library and drops the old starters you never used', () => {
+    const oldStarters = ['voice', 'beat', 'lyrics', 'melody', 'chorus', 'guitar', 'mood', 'production'];
+    let old: LibraryState = { ...library, words: { part: ['falsetto', ...oldStarters], moment: ['נהיגה', 'driving', 'cooking'] } };
+    old = answer(old, 'like', AT, 'beat');
+    old = { ...old, words: { part: ['falsetto', ...oldStarters], moment: ['נהיגה', 'driving', 'cooking'] } };
     const state = withDeck(old);
-    expect(state.words.part.slice(0, 3)).toEqual(['guitar', 'voice', 'beat']);
-    expect(state.words.part).toHaveLength(8);
-    expect(state.words.moment[0]).toBe('נהיגה');
-    expect(state.words.moment).toHaveLength(9);
+    expect(state.words.part).toEqual(['falsetto', 'beat']);
+    expect(state.words.moment).toEqual(['נהיגה']);
+    expect(state.answers).toBe(old.answers);
   });
 
   it('survives a round trip and rejects anything else', () => {

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, {
   cancelAnimation,
@@ -41,19 +41,33 @@ function Bar({ peak, beat, delay, color }: { peak: number; beat: number; delay: 
  * bounces in the corner with the time, and a line along the bottom runs through the
  * song's made-up length. Nothing actually plays.
  */
-export function NowPlaying({ songId, palette, size, children }: { songId: string; palette: Palette; size: number; children: ReactNode }) {
+type Props = { songId: string; palette: Palette; size: number; paused?: boolean; children: ReactNode };
+
+export function NowPlaying({ songId, palette, size, paused = false, children }: Props) {
   const { seconds, bpm } = trackOf(songId);
   const beat = 60000 / bpm;
   const reduced = useReducedMotion();
   const [elapsed, setElapsed] = useState(0);
+  const at = useRef(0);
   const progress = useSharedValue(0);
   const pulse = useSharedValue(0);
 
+  // Plays from where it was; pausing (while the screen is flipped over) stops everything.
   useEffect(() => {
-    const started = Date.now();
-    const tick = setInterval(() => setElapsed(((Date.now() - started) / 1000) % seconds), 1000);
-    progress.set(0);
-    progress.set(withRepeat(withTiming(1, { duration: seconds * 1000, easing: Easing.linear }), -1));
+    if (paused) return;
+    const started = Date.now() - at.current * 1000;
+    const tick = setInterval(() => {
+      at.current = ((Date.now() - started) / 1000) % seconds;
+      setElapsed(at.current);
+    }, 1000);
+    const full = seconds * 1000;
+    progress.set(at.current / seconds);
+    progress.set(
+      withSequence(
+        withTiming(1, { duration: full - at.current * 1000, easing: Easing.linear }),
+        withRepeat(withSequence(withTiming(0, { duration: 0 }), withTiming(1, { duration: full, easing: Easing.linear })), -1),
+      ),
+    );
     if (!reduced) {
       pulse.set(withRepeat(withSequence(withTiming(1, { duration: 70 }), withTiming(0, { duration: beat - 70, easing: Easing.out(Easing.quad) })), -1));
     }
@@ -62,7 +76,7 @@ export function NowPlaying({ songId, palette, size, children }: { songId: string
       cancelAnimation(progress);
       cancelAnimation(pulse);
     };
-  }, [seconds, beat, reduced, progress, pulse]);
+  }, [seconds, beat, reduced, paused, progress, pulse]);
 
   const coverStyle = useAnimatedStyle(() => ({ transform: [{ scale: 1 + pulse.get() * 0.014 }] }));
   const fill = useAnimatedStyle(() => ({ width: `${progress.get() * 100}%` }));
