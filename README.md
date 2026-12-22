@@ -17,12 +17,14 @@ One song sits in the middle. Swipe it:
 | Right | For when | For when I'm… |
 | Left | Not now | Not when I'm… |
 
-- As you swipe, your recent words open out near the edge of the screen. Let go on a word to say why, or before reaching them to answer without one.
-- Left and right leave a clear lane at finger height: swipe straight across for no word, or curve up or down onto one.
-- "+ new" opens a box to type your own word, in any language. The words you used last are offered first.
+- The song on the card is "playing": a level meter, a time and a progress line run through a made-up length. Nothing actually plays yet.
+- Once a swipe counts, six of your words and "+ new" fan out around your thumb. Keep pushing toward one and let go to say why; the nearest word lights up, so you only have to head toward it. Let go in the middle ring to answer without a word.
+- "+ new" keeps the song on screen, parked small at the top, and opens a keyboard with suggestions from your earlier words and some starters. Save sends the song off with your word; Cancel puts it back.
+- "Your words" (from the tags screen, or the "+ new" sheet) lists every word you can pick. Add several at once, remove the ones you never use, or tap an idea to add it. The words you used last are offered first.
 - Every answer moves to the next song. Undo brings the last one back.
+- While you wait, the card floats, the four labels light up in turn, and after a few seconds a faint thumb shows a way to swipe. With Reduce Motion on, all of that stays still.
 - On a computer, the arrow keys answer too.
-- It comes with 30 made-up songs with generated covers. Nothing connects to a music service yet.
+- It comes with 30 made-up songs with generated covers and drifting backgrounds in their colours. Nothing connects to a music service yet.
 
 Tags are stored on the device and never sent anywhere.
 

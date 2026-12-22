@@ -1,4 +1,4 @@
-import { withDeck, answer, checkWord, cloudWords, currentSong, describe as phrase, firstLibrary, parseLibrary, setReason, upcomingSong } from '../tagging';
+import { addWords, removeWord, STARTERS, suggestions, withDeck, answer, checkWord, cloudWords, currentSong, describe as phrase, firstLibrary, parseLibrary, setReason, upcomingSong } from '../tagging';
 import type { LibraryState } from '../types';
 
 const AT = '2026-12-22T10:00:00.000Z';
@@ -21,11 +21,12 @@ describe('answering', () => {
     const state = answer(library, 'like', AT, 'guitar');
     expect(state.answers.a.like).toMatchObject({ word: 'guitar', count: 1 });
     expect(cloudWords(state, 'dislike')[0]).toBe('guitar');
-    expect(cloudWords(state, 'forWhen')).toEqual(firstLibrary.words.moment);
+    expect(cloudWords(state, 'forWhen')).toEqual(firstLibrary.words.moment.slice(0, 6));
   });
 
-  it('offers four words at most', () => {
-    expect(cloudWords({ ...library, words: { ...library.words, part: ['a', 'b', 'c', 'd', 'e'] } }, 'like')).toHaveLength(4);
+  it('offers six words at most', () => {
+    expect(cloudWords(library, 'like')).toHaveLength(6);
+    expect(cloudWords({ ...library, words: { ...library.words, part: ['a', 'b'] } }, 'like')).toEqual(['a', 'b']);
   });
 
   it('lets one song have a like and a moment, but not a like and a dislike', () => {
@@ -73,6 +74,33 @@ describe('typed words', () => {
   });
 });
 
+describe('your words', () => {
+  it('adds new words at the front, once each', () => {
+    const state = addWords(library, 'part', ['bass', 'voice', 'bass']);
+    expect(state.words.part.slice(0, 3)).toEqual(['bass', 'voice', 'beat']);
+    expect(state.words.part.filter((w) => w === 'voice')).toHaveLength(1);
+    expect(addWords(library, 'part', [])).toBe(library);
+  });
+
+  it('removes a word from the fan but not from songs tagged with it', () => {
+    let state = answer(library, 'like', AT, 'voice');
+    state = removeWord(state, 'part', 'voice');
+    expect(state.words.part).not.toContain('voice');
+    expect(state.answers.a.like?.word).toBe('voice');
+    expect(removeWord(state, 'part', 'nothing')).toBe(state);
+  });
+
+  it('suggests your own words first, then starters, matching what was typed', () => {
+    const state = addWords(library, 'part', ['bassline']);
+    const inFan = cloudWords(state, 'like');
+    expect(suggestions(state, 'part', 'bas', [])).toEqual(['bassline', 'bass']);
+    expect(suggestions(state, 'part', '', inFan)).not.toContain('bassline');
+    expect(suggestions(state, 'part', '', inFan)).toHaveLength(6);
+    expect(suggestions(state, 'part', 'bass', [])).toEqual(['bassline']);
+    expect(STARTERS.moment.every((w) => !w.includes(' '))).toBe(true);
+  });
+});
+
 describe('the deck', () => {
   it('starts with 30 songs and no answers', () => {
     expect(firstLibrary.songs).toHaveLength(30);
@@ -89,6 +117,15 @@ describe('saved data', () => {
     expect(state.songs).toHaveLength(33);
     expect(state.answers).toBe(old.answers);
     expect(withDeck(state)).toBe(state);
+  });
+
+  it('adds the newer starting words after the words someone already has', () => {
+    const old = { ...library, words: { part: ['guitar', 'voice', 'beat'], moment: ['נהיגה'] } };
+    const state = withDeck(old);
+    expect(state.words.part.slice(0, 3)).toEqual(['guitar', 'voice', 'beat']);
+    expect(state.words.part).toHaveLength(8);
+    expect(state.words.moment[0]).toBe('נהיגה');
+    expect(state.words.moment).toHaveLength(9);
   });
 
   it('survives a round trip and rejects anything else', () => {

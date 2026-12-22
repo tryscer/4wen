@@ -15,17 +15,28 @@ export const ORDER: Verdict[] = ['like', 'dislike', 'forWhen', 'notNow'];
 export const SHOW_DISTANCE = 50;
 /** Past this, letting go counts as an answer. */
 export const COMMIT_DISTANCE = 110;
-/** How far from where the finger started the words sit, before they're slid back on screen. */
-export const REACH = 210;
-/** Sideways, the free lane the finger can cross without landing on a word. */
-export const LANE = 64;
-/** Sideways, the screen edge is about this far from a finger in the middle. */
-const SIDE_REACH = 140;
-export const CHIP: Size = { w: 92, h: 50 };
-const GAP = 12;
-const MARGIN = 10;
+export const CHIP: Size = { w: 84, h: 38 };
+const MARGIN = 8;
+/** Once an answer counts, the direction holds unless the finger comes back this close to where it started. */
+const UNLOCK_DISTANCE = 66;
 /** The other axis must be this much bigger before a swipe changes direction. */
 const SWITCH_RATIO = 1.4;
+
+/**
+ * The fan: an inner ring of three, an outer ring of four sitting in the gaps between
+ * them, around the thumb. Every pair of words is at least 87 points apart, which is
+ * enough that two chips can't overlap at any angle the fan turns to.
+ */
+const RINGS = [
+  { radius: 88, slots: 3, step: 60 },
+  { radius: 152, slots: 4, step: 60 },
+];
+export const FAN_SIZE = RINGS[0].slots + RINGS[1].slots;
+const FAN_WIDTH = 2 * RINGS[1].radius + CHIP.w;
+/** Within this of the fan's centre, letting go answers with no word. */
+export const NO_WORD_RADIUS = 46;
+/** A word is picked when the finger is this close to it, or closer than to any other. */
+const MAGNET = 66;
 
 export const DIRECTIONS: Record<Verdict, Point> = {
   like: { x: 0, y: -1 },
@@ -52,14 +63,15 @@ export function along(verdict: Verdict, dx: number, dy: number): number {
 }
 
 /**
- * Which way the swipe points. It sticks while the finger is on a word, and otherwise
- * only changes when the new direction clearly wins, so reaching for a word at the
- * edge of the cloud doesn't flip it.
+ * Which way the swipe points. Once the answer counts it holds, so reaching sideways
+ * for a word in the fan can't flip it. Before that it only changes when the new
+ * direction clearly wins.
  */
-export function directionOf(current: Verdict | undefined, dx: number, dy: number, onWord: boolean): Verdict | undefined {
+export function directionOf(current: Verdict | undefined, dx: number, dy: number, locked: boolean): Verdict | undefined {
   'worklet';
-  if (current && onWord) return current;
-  if (Math.hypot(dx, dy) < SHOW_DISTANCE) return undefined;
+  const distance = Math.hypot(dx, dy);
+  if (current && locked && distance > UNLOCK_DISTANCE) return current;
+  if (distance < SHOW_DISTANCE) return undefined;
   const candidate = dominant(dx, dy);
   if (!current || candidate === current) return candidate;
   const kept = Math.max(0, along(current, dx, dy));
@@ -83,7 +95,31 @@ export function middleOut(count: number): number[] {
   return slots;
 }
 
-/** Slides the whole cloud back on screen, keeping its shape. */
+/**
+ * Where the card is while you swipe. Before a direction is picked it follows the
+ * finger loosely. After that it shrinks hard and stops short, so by the time the
+ * answer counts it's a small card that the fan can open around.
+ */
+export function cardPose(verdict: Verdict | undefined, dx: number, dy: number): Pose {
+  'worklet';
+  const rotate = Math.max(-1, Math.min(1, dx / 300)) * 9;
+  if (!verdict) return { x: dx * 0.3, y: dy * 0.3, scale: 1, opacity: 1, rotate };
+  const distance = Math.hypot(dx, dy) || 1;
+  const travel = Math.min(distance, COMMIT_DISTANCE);
+  const progress = travel / COMMIT_DISTANCE;
+  // Sideways the fan has to open over the card's half of the screen, so the card gets out of the way more.
+  const vertical = isVertical(verdict);
+  const follow = vertical ? 0.25 : 0.1;
+  return {
+    x: (dx / distance) * travel * follow,
+    y: (dy / distance) * travel * follow,
+    scale: 1 - (vertical ? 0.68 : 0.76) * progress,
+    opacity: 1 - 0.3 * progress,
+    rotate,
+  };
+}
+
+/** Slides the whole fan back on screen, keeping its shape. */
 function fit(rects: Rect[], bounds: Size): Rect[] {
   'worklet';
   if (rects.length === 0) return rects;
@@ -104,67 +140,117 @@ function fit(rects: Rect[], bounds: Size): Rect[] {
   return rects.map((r) => ({ x: r.x + sx, y: r.y + sy, w: r.w, h: r.h }));
 }
 
-/**
- * Places the words ahead of the finger. The newest sits straight ahead, the next ones
- * beside it. Up and down get rows of three; left and right get one column.
- */
-export function layoutCloud(verdict: Verdict, start: Point, count: number, bounds: Size): Rect[] {
+export function overlaps(a: Rect, b: Rect): boolean {
   'worklet';
-  const { w, h } = CHIP;
+  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+
+/** The fan for one way of turning it. `turn` is in degrees, 0 meaning straight ahead. */
+function fanAt(verdict: Verdict, anchor: Point, count: number, turn: number, k: number): Rect[] {
+  'worklet';
+  const w = CHIP.w * k;
+  const h = CHIP.h * k;
+  const d = DIRECTIONS[verdict];
+  const ahead = (Math.atan2(d.y, d.x) * 180) / Math.PI + turn;
   const rects: Rect[] = [];
-  if (isVertical(verdict)) {
-    const sign = verdict === 'like' ? -1 : 1;
-    for (let i = 0; i < count; i++) {
-      const row = Math.floor(i / 3);
-      const inRow = Math.min(3, count - row * 3);
-      const width = inRow * w + (inRow - 1) * GAP;
-      const slot = middleOut(inRow)[i % 3];
-      rects.push({ x: start.x - width / 2 + slot * (w + GAP), y: start.y + sign * (REACH + row * (h + GAP)) - h / 2, w, h });
+  let index = 0;
+  for (const ring of RINGS) {
+    const n = Math.min(ring.slots, count - index);
+    if (n <= 0) break;
+    const slots = middleOut(n);
+    for (let i = 0; i < n; i++) {
+      const angle = ((ahead + (slots[i] - (n - 1) / 2) * ring.step) * Math.PI) / 180;
+      rects.push({
+        x: anchor.x + Math.cos(angle) * ring.radius * k - w / 2,
+        y: anchor.y + Math.sin(angle) * ring.radius * k - h / 2,
+        w,
+        h,
+      });
     }
-  } else {
-    // Sideways there's no room to put words beyond the commit distance, so they sit
-    // above and below a free lane at finger height: straight across answers with no
-    // word, curving up or down picks one. The newest word sits just above the lane.
-    const sign = verdict === 'forWhen' ? 1 : -1;
-    for (let i = 0; i < count; i++) {
-      const step = Math.floor(i / 2);
-      const above = i % 2 === 0;
-      const offset = LANE / 2 + h / 2 + step * (h + GAP);
-      rects.push({ x: start.x + sign * REACH - w / 2, y: start.y + (above ? -offset : offset) - h / 2, w, h });
-    }
+    index += n;
   }
-  return fit(rects, bounds);
+  return rects;
 }
 
-/** The chip under the finger, or -1. A little slack makes chips easier to hit. */
-export function chipAt(rects: Rect[], p: Point, slack = 8): number {
+/** Rotations tried. The fan faces the way you swiped unless something is in the way. */
+const TURNS = [0, 15, -15, 30, -30, 45, -45, 60, -60, 75, -75, 90, -90, 105, -105, 120, -120, 135, -135, 150, -150, 180];
+
+export type Fan = { chips: Rect[]; centre: Point };
+
+/** Where the card sits once the answer counts, which the fan has to stay clear of. */
+export function committedCard(verdict: Verdict, start: Point, card: Size): Rect {
   'worklet';
-  for (let i = 0; i < rects.length; i++) {
-    const r = rects[i];
-    if (p.x >= r.x - slack && p.x <= r.x + r.w + slack && p.y >= r.y - slack && p.y <= r.y + r.h + slack) return i;
-  }
-  return -1;
+  const d = DIRECTIONS[verdict];
+  const pose = cardPose(verdict, d.x * COMMIT_DISTANCE, d.y * COMMIT_DISTANCE);
+  const w = card.w * pose.scale;
+  const h = card.h * pose.scale;
+  return { x: start.x + pose.x - w / 2, y: start.y + pose.y - h / 2, w, h };
 }
 
 /**
- * Where the card is while you swipe. It follows the finger only part of the way and
- * shrinks as it goes, so it ends up short of the words instead of on top of them.
- * Left and right have less room, so there the card stays closer to the middle.
+ * Places the words in a fan: an inner ring of three, an outer ring of four in the
+ * gaps between them. The newest word sits ahead on the inner ring and "+ new" ends
+ * the outer ring. It opens around the thumb, facing the way you swiped, when it
+ * fits. Otherwise it turns and slides as little as it can to stay on screen and
+ * clear of the card. The words are picked by how the thumb moves (see pickChip),
+ * so the fan doesn't have to sit exactly under it.
  */
-export function cardPose(verdict: Verdict | undefined, dx: number, dy: number): Pose {
+export function layoutFan(verdict: Verdict, start: Point, anchor: Point, count: number, bounds: Size, card: Size): Fan {
   'worklet';
-  const rotate = Math.max(-1, Math.min(1, dx / 300)) * 9;
-  if (!verdict) return { x: dx * 0.3, y: dy * 0.3, scale: 1, opacity: 1, rotate };
-  const vertical = isVertical(verdict);
-  // Sideways there is only about 140 points to the edge, so the card shrinks over that.
-  const progress = Math.max(0, Math.min(1, along(verdict, dx, dy) / (vertical ? REACH : SIDE_REACH)));
-  return {
-    x: dx * (vertical ? 0.3 : 0.1),
-    y: dy * (vertical ? 0.3 : 0.15),
-    scale: 1 - (vertical ? 0.55 : 0.72) * progress,
-    opacity: 1 - 0.4 * progress,
-    rotate,
-  };
+  const cardRect = committedCard(verdict, start, card);
+  // At full size the fan is 382 points across; narrower phones get a slightly smaller one.
+  const k = Math.min(1, (bounds.w - 2 * MARGIN) / FAN_WIDTH);
+  let best: Fan = { chips: [], centre: anchor };
+  let bestCost = Infinity;
+  for (const turn of TURNS) {
+    const raw = fanAt(verdict, anchor, count, turn, k);
+    const chips = fit(raw, bounds);
+    const moved = chips.length ? Math.hypot(chips[0].x - raw[0].x, chips[0].y - raw[0].y) : 0;
+    let cost = Math.abs(turn) * 0.6 + moved;
+    for (const r of chips) {
+      cost += 50 * (Math.max(0, MARGIN - r.x) + Math.max(0, r.x + r.w - (bounds.w - MARGIN)));
+      cost += 50 * (Math.max(0, MARGIN - r.y) + Math.max(0, r.y + r.h - (bounds.h - MARGIN)));
+      if (overlaps(r, cardRect)) cost += 1000;
+      for (const other of chips) if (other !== r && overlaps(r, other)) cost += 1000;
+    }
+    if (cost < bestCost) {
+      bestCost = cost;
+      const shift = chips.length ? { x: chips[0].x - raw[0].x, y: chips[0].y - raw[0].y } : { x: 0, y: 0 };
+      best = { chips, centre: { x: anchor.x + shift.x, y: anchor.y + shift.y } };
+    }
+  }
+  return best;
+}
+
+/**
+ * Where the thumb is, as seen in the fan: the fan's centre plus however far the thumb
+ * has moved since the answer counted. A dot is drawn there, so you can see it move.
+ */
+export function cursorIn(fan: Fan, anchor: Point, finger: Point): Point {
+  'worklet';
+  return { x: fan.centre.x + finger.x - anchor.x, y: fan.centre.y + finger.y - anchor.y };
+}
+
+/**
+ * The word the thumb is heading for, or -1. Near the fan's centre there is none, so
+ * letting go there answers without a word. Further out the nearest word wins, so the
+ * thumb only has to head toward one, not land on it.
+ */
+export function pickChip(fan: Fan, cursor: Point): number {
+  'worklet';
+  const { chips, centre } = fan;
+  if (Math.hypot(cursor.x - centre.x, cursor.y - centre.y) < NO_WORD_RADIUS) return -1;
+  let best = -1;
+  let bestDistance = Infinity;
+  for (let i = 0; i < chips.length; i++) {
+    const r = chips[i];
+    const distance = Math.hypot(cursor.x - (r.x + r.w / 2), cursor.y - (r.y + r.h / 2));
+    if (distance < bestDistance) {
+      best = i;
+      bestDistance = distance;
+    }
+  }
+  return bestDistance <= MAGNET ? best : -1;
 }
 
 /** Big, but never so tall that the words above and below have no room. */
@@ -175,7 +261,3 @@ export function cardSize(stage: Size): Size {
   return { w, h: Math.round(w * 1.3) };
 }
 
-export function overlaps(a: Rect, b: Rect): boolean {
-  'worklet';
-  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-}

@@ -3,8 +3,8 @@ import type { LibraryState, Song, Verdict, WordSet } from './types';
 
 export const MAX_WORD_LENGTH = 20;
 
-/** How many of your recent words the cloud offers, next to "new word". */
-export const CLOUD_WORDS = 4;
+/** How many of your recent words the fan offers, next to "+ new". */
+export const CLOUD_WORDS = 6;
 
 export const VERDICTS: Record<Verdict, { label: string; question: string; wordSet: WordSet; done: string }> = {
   like: { label: 'Like', question: 'What gets me is the…', wordSet: 'part', done: 'Liked' },
@@ -18,9 +18,21 @@ export const firstLibrary: LibraryState = {
   current: 0,
   answers: {},
   words: {
-    part: ['voice', 'beat', 'lyrics', 'melody'],
-    moment: ['driving', 'working', 'cooking', 'running'],
+    part: ['voice', 'beat', 'lyrics', 'melody', 'chorus', 'guitar', 'mood', 'production'],
+    moment: ['driving', 'working', 'cooking', 'running', 'sleeping', 'partying', 'focusing', 'sad'],
   },
+};
+
+/** Words offered as suggestions when you add your own. Never added unless you tap one. */
+export const STARTERS: Record<WordSet, string[]> = {
+  part: [
+    'bass', 'drums', 'piano', 'strings', 'synth', 'harmony', 'rhythm', 'tempo', 'energy', 'intro', 'ending', 'bridge',
+    'solo', 'hook', 'groove', 'tone', 'words', 'story', 'sound', 'vibe', 'nostalgia', 'singer', 'rap', 'whistle',
+  ],
+  moment: [
+    'cleaning', 'reading', 'walking', 'studying', 'gym', 'shower', 'morning', 'night', 'rain', 'summer', 'happy',
+    'angry', 'alone', 'friends', 'dancing', 'dinner', 'flying', 'waking', 'coding', 'writing', 'beach', 'road',
+  ],
 };
 
 export function currentSong(state: LibraryState): Song | undefined {
@@ -91,11 +103,53 @@ export function describe(verdict: Verdict, word?: string): string {
   return word ? withWord + word : plain;
 }
 
-/** Adds any built-in songs a saved library doesn't have yet, keeping everything in it. */
+/**
+ * Brings a saved library up to date, keeping everything in it: adds any built-in songs
+ * it doesn't have, and adds the newer starting words after the words already there.
+ */
 export function withDeck(state: LibraryState): LibraryState {
   const have = new Set(state.songs.map((song) => song.id));
   const missing = demoSongs.filter((song) => !have.has(song.id));
-  return missing.length ? { ...state, songs: [...state.songs, ...missing] } : state;
+  const songs = missing.length ? [...state.songs, ...missing] : state.songs;
+  const fill = (set: WordSet) => {
+    const extra = firstLibrary.words[set].filter((w) => !state.words[set].includes(w));
+    return extra.length ? [...state.words[set], ...extra] : state.words[set];
+  };
+  const words = { part: fill('part'), moment: fill('moment') };
+  const same = songs === state.songs && words.part === state.words.part && words.moment === state.words.moment;
+  return same ? state : { ...state, songs, words };
+}
+
+/** Adds words to a set. New ones go to the front, so they show up in the fan straight away. */
+export function addWords(state: LibraryState, set: WordSet, added: string[]): LibraryState {
+  const fresh = added.filter((w, i) => added.indexOf(w) === i);
+  if (fresh.length === 0) return state;
+  return { ...state, words: { ...state.words, [set]: [...fresh, ...state.words[set].filter((w) => !fresh.includes(w))] } };
+}
+
+/** Removes a word from the fan. Songs already tagged with it keep it. */
+export function removeWord(state: LibraryState, set: WordSet, word: string): LibraryState {
+  if (!state.words[set].includes(word)) return state;
+  return { ...state, words: { ...state.words, [set]: state.words[set].filter((w) => w !== word) } };
+}
+
+/**
+ * What to offer while typing: your own words first, then starter words, all starting
+ * with what you've typed. Words already in the fan are left out, since you can pick
+ * those there. Up to six.
+ */
+export function suggestions(state: LibraryState, set: WordSet, typed: string, inFan: string[]): string[] {
+  const start = typed.trim().toLowerCase();
+  const pool = [...state.words[set], ...STARTERS[set]];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const w of pool) {
+    if (seen.has(w) || inFan.includes(w) || !w.startsWith(start) || w === start) continue;
+    seen.add(w);
+    out.push(w);
+    if (out.length === 6) break;
+  }
+  return out;
 }
 
 /** Reads saved data, returning undefined when it is not a library we understand. */

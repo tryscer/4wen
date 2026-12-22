@@ -1,3 +1,4 @@
+import { Link } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -26,7 +27,17 @@ export default function TagsScreen() {
       data={tagged}
       keyExtractor={(song) => song.id}
       contentContainerStyle={styles.content}
-      ListHeaderComponent={exportFailed ? <Text style={styles.problem}>The export didn’t work. Try again.</Text> : undefined}
+      ListHeaderComponent={
+        <>
+          <Link href="/words" asChild>
+            <Pressable accessibilityRole="link" style={({ pressed }) => [styles.words, pressed && { opacity: 0.7 }]}>
+              <Text style={styles.wordsTitle}>Your words</Text>
+              <Text style={styles.wordsText}>Add your own, remove the ones you never use</Text>
+            </Pressable>
+          </Link>
+          {exportFailed && <Text style={styles.problem}>The export didn’t work. Try again.</Text>}
+        </>
+      }
       ListEmptyComponent={<Text style={styles.empty}>Swipe a song and it shows up here with your tags.</Text>}
       renderItem={({ item }) => {
         const answers = Object.entries(state.answers[item.id] ?? {}) as [Verdict, Answer][];
@@ -56,6 +67,9 @@ export default function TagsScreen() {
 
 const styles = StyleSheet.create({
   content: { padding: 16, paddingBottom: 48, width: '100%', maxWidth: 560, alignSelf: 'center' },
+  words: { padding: 16, borderRadius: 18, backgroundColor: 'rgba(21,19,31,0.05)', marginBottom: 8 },
+  wordsTitle: { fontFamily: fonts.heavy, fontSize: 17, color: colors.ink },
+  wordsText: { fontFamily: fonts.regular, fontSize: 14, color: colors.soft, marginTop: 2 },
   row: { flexDirection: 'row', gap: 12, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colors.line },
   text: { flex: 1 },
   title: { fontFamily: fonts.bold, fontSize: 17, color: colors.ink, textAlign: 'left' },

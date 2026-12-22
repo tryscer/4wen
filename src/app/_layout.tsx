@@ -35,6 +35,7 @@ export default function RootLayout() {
         >
           <Stack.Screen name="index" options={{ headerShown: false, title: '4wen' }} />
           <Stack.Screen name="tags" options={{ title: 'Your tags' }} />
+          <Stack.Screen name="words" options={{ title: 'Your words' }} />
         </Stack>
       </LibraryProvider>
     </GestureHandlerRootView>
