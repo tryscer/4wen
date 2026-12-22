@@ -715,7 +715,9 @@ function Chip({ word, index, dirIndex, values: v, palette }: ChipProps) {
       height: rect.h,
       backgroundColor: on ? palette.accent : 'rgba(255,255,255,0.96)',
       opacity: Math.min(1, open * 1.4),
-      transform: [{ scale: withSpring(on ? 1.18 : 1, CHIP_SPRING) * (0.5 + 0.5 * open) }],
+      // Two scales, not one product: an animation can't be multiplied (it comes out NaN,
+      // which a browser ignores but iOS can't draw).
+      transform: [{ scale: 0.5 + 0.5 * open }, { scale: withSpring(on ? 1.18 : 1, CHIP_SPRING) }],
     };
   });
   const text = useAnimatedStyle(() => ({
